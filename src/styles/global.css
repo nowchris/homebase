@@ -1,1 +1,12 @@
 @import "tailwindcss";
+@import "./tokens.css";
+
+/* fonts are self-hosted through fontsource, so no google fonts request */
+@import "@fontsource-variable/anybody/wdth.css";
+@import "@fontsource-variable/caveat";
+
+html {
+  background: var(--color-cobalt);
+  color: var(--color-snow);
+  font-family: var(--font-display);
+}

@@ -1,0 +1,54 @@
+---
+/*
+  how i'd build this: one shell every page sits inside, so the <head>,
+  fonts, header and footer are written once. astro passes each page's
+  content into <slot />, the way a template engine's "yield" or "block" works.
+  from scratch you'd copy the head into every html file; a layout is the
+  same idea without the copy-paste.
+*/
+import '../styles/global.css';
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const {
+  title = 'Chris Snow',
+  description = 'Web developer at The New School. A monthly snow report of what I listened to, watched, played and solved.',
+} = Astro.props;
+
+const pageTitle = title === 'Chris Snow' ? title : `${title} · Chris Snow`;
+const canonical = new URL(Astro.url.pathname, 'https://chris-snow.com');
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+
+    <!-- open graph: what a link preview shows in slack, discord, imessage -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+  </head>
+  <body>
+    <header>
+      <a href="/">chris snow</a>
+      <!-- the speech bubble lands here in phase 8 -->
+    </header>
+
+    <main>
+      <slot />
+    </main>
+
+    <footer>
+      <!-- the snowflake easter egg lands here in phase 8 -->
+    </footer>
+  </body>
+</html>

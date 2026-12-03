@@ -1,0 +1,21 @@
+/*
+  shell variables: the knobs for one row. they default to tokens, and any
+  single row can override one where it's used, without touching this file:
+    <StatRow ... style="--stat-color: var(--color-watched)" />
+*/
+.stat-row {
+  --stat-color: var(--color-listened);
+  --stat-label-size: var(--text-label);
+  --stat-bar-height: calc(var(--spacing) * 2);
+  --stat-bar-track: color-mix(in oklab, var(--color-snow) 14%, transparent);
+  --stat-marker-size: 2rem;
+  --stat-card-radius: var(--radius-card);
+}
+
+/* each stat picks up its own accent */
+.stat-row[data-stat='listened'] { --stat-color: var(--color-listened); }
+.stat-row[data-stat='watched'] { --stat-color: var(--color-watched); }
+.stat-row[data-stat='played'] { --stat-color: var(--color-played); }
+.stat-row[data-stat='solved'] { --stat-color: var(--color-solved); }
+.stat-row[data-stat='saved'] { --stat-color: var(--color-saved); }
+.stat-row[data-stat='wished'] { --stat-color: var(--color-wished); }

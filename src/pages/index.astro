@@ -1,17 +1,17 @@
 ---
-import '../styles/global.css';
+/*
+  how i'd build this: the home page loops over the six stats and renders a
+  row for each. until the collectors exist (phase 4) there's no month to
+  show, so every row renders its "no data yet" state. no placeholder numbers.
+*/
+import Base from '../layouts/Base.astro';
+import StatRow from '../components/StatRow/StatRow.svelte';
+import { stats } from '../stats';
 ---
 
-<html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<link rel="icon" href="/favicon.ico" />
-		<meta name="viewport" content="width=device-width" />
-		<meta name="generator" content={Astro.generator} />
-		<title>Astro</title>
-	</head>
-	<body>
-		<h1>Astro</h1>
-	</body>
-</html>
+<Base>
+  <h1>In December, I</h1>
+  <ul>
+    {stats.map((s) => <StatRow stat={s.key} label={s.label} unit={s.unit} state="empty" />)}
+  </ul>
+</Base>

@@ -1,0 +1,60 @@
+/*
+  how i'd build this: every color, font, size and timing lives here once.
+  tailwind v4 reads @theme and gives each token a utility class (bg-cobalt)
+  and a css variable (var(--color-cobalt)). from scratch you'd write the
+  :root variables yourself and hand-write the utilities; tailwind does both.
+
+  your job: fill in each value. the names are fixed so the rest of the site
+  can point at them. the values come from the D: Snow report board on the
+  design canvas, and the build plan's "Styling system" section lists them.
+  a token left empty is simply ignored, so the site still builds while you go.
+*/
+
+@theme {
+  /* ground */
+  --color-cobalt: ;
+  --color-cobalt-deep: ;
+  --color-cobalt-raised: ;
+  --color-snow: ;
+  --color-frost: ;
+  --color-mist: ;
+
+  /* one accent per stat */
+  --color-listened: ;
+  --color-watched: ;
+  --color-played: ;
+  --color-solved: ;
+  --color-saved: ;
+  --color-wished: ;
+  --color-scribble: ;
+
+  /* type */
+  --font-display: ;
+  --font-hand: ;
+  --text-label: ;
+  --text-body: ;
+  --text-lead: ;
+  --text-work: ;
+
+  /* space: 8px rhythm */
+  --spacing: ;
+  --spacing-gutter: ;
+  --spacing-section: ;
+
+  /* shape and motion */
+  --radius-thumb: ;
+  --radius-card: ;
+  --radius-pill: ;
+  --ease-spring: ;
+  --ease-soft: ;
+}
+
+/* not tailwind tokens, just shared variables (no utility classes needed) */
+:root {
+  --dur-quick: ;
+  --dur-base: ;
+  --dur-slow: ;
+  --z-pop: ;
+  --z-bubble: ;
+  --z-overlay: ;
+}
