@@ -5,11 +5,18 @@
 */
 .stat-row {
   --stat-color: var(--color-listened);
-  --stat-label-size: var(--text-label);
+  --stat-label-size: 1.25rem;
+  --stat-meta-size: 0.9375rem;
   --stat-bar-height: calc(var(--spacing) * 2);
   --stat-bar-track: color-mix(in oklab, var(--color-snow) 14%, transparent);
   --stat-marker-size: 2rem;
   --stat-card-radius: var(--radius-card);
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing) * 1.5);
+  min-width: 0;
 }
 
 /* each stat picks up its own accent */
@@ -19,3 +26,95 @@
 .stat-row[data-stat='solved'] { --stat-color: var(--color-solved); }
 .stat-row[data-stat='saved'] { --stat-color: var(--color-saved); }
 .stat-row[data-stat='wished'] { --stat-color: var(--color-wished); }
+
+.stat-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--spacing) calc(var(--spacing) * 4);
+  font-size: var(--stat-meta-size);
+}
+
+.stat-row__label {
+  font-size: var(--stat-label-size);
+  font-weight: 700;
+  font-stretch: 115%;
+  color: var(--stat-color);
+}
+
+.stat-row__note { margin-left: 0.4em; color: var(--color-frost); }
+
+.stat-row__flag {
+  margin-left: 0.6em;
+  padding: 0.1em 0.6em;
+  border: 1px solid var(--color-frost);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-label);
+  color: var(--color-frost);
+}
+
+.stat-row__percent {
+  color: var(--color-mist);
+  font-variant-numeric: tabular-nums;
+}
+
+/* the big stat: its size comes from the list (--fit), its shape from bounce.ts */
+.stat-row__value {
+  display: inline-block;
+  align-self: flex-start; /* size to the text, not the row, so fit.ts can measure it */
+  white-space: nowrap;
+  font-size: var(--fit, clamp(2.75rem, 9vw, 10rem));
+  line-height: 0.84;
+  letter-spacing: -0.02em;
+  color: var(--stat-color);
+  font-variant-numeric: tabular-nums;
+  transform-origin: 0 70%;
+  will-change: transform, font-variation-settings;
+}
+
+/* no data yet: smaller and quiet, so an empty month doesn't shout */
+.stat-row[data-status='empty'] .stat-row__value {
+  font-size: clamp(2rem, 4vw, 3.5rem);
+  line-height: 1;
+  color: var(--color-frost);
+  opacity: 0.6;
+}
+
+.stat-row__track {
+  position: relative;
+  height: var(--stat-bar-height);
+  margin-bottom: calc(var(--spacing) * 3.5);
+  background: var(--stat-bar-track);
+  border-radius: calc(var(--stat-bar-height) / 2);
+}
+
+.stat-row__bar {
+  display: block;
+  height: 100%;
+  background: var(--stat-color);
+  border-radius: inherit;
+  transform-origin: left center;
+}
+
+.stat-row__marker {
+  position: absolute;
+  top: 50%;
+  width: var(--stat-marker-size);
+  height: var(--stat-marker-size);
+  margin: calc(var(--stat-marker-size) / -2) 0 0 calc(var(--stat-marker-size) / -2);
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--color-snow);
+  border-radius: 50%;
+  background: var(--stat-color);
+  box-shadow: 0 0 0 2px var(--color-cobalt);
+}
+
+.stat-row__marker svg {
+  fill: none;
+  stroke: var(--color-cobalt-deep);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

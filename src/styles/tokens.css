@@ -4,57 +4,55 @@
   and a css variable (var(--color-cobalt)). from scratch you'd write the
   :root variables yourself and hand-write the utilities; tailwind does both.
 
-  your job: fill in each value. the names are fixed so the rest of the site
-  can point at them. the values come from the D: Snow report board on the
-  design canvas, and the build plan's "Styling system" section lists them.
-  a token left empty is simply ignored, so the site still builds while you go.
+  values come from the D: Snow report board on the design canvas.
+  change one here and the whole site follows.
 */
 
 @theme {
   /* ground */
-  --color-cobalt: ;
-  --color-cobalt-deep: ;
-  --color-cobalt-raised: ;
-  --color-snow: ;
-  --color-frost: ;
-  --color-mist: ;
+  --color-cobalt: #1c2bb8;
+  --color-cobalt-deep: #0f1677;
+  --color-cobalt-raised: #2533bd;
+  --color-snow: #f5f7ff;
+  --color-frost: #bfcbff;
+  --color-mist: #e3e8ff;
 
   /* one accent per stat */
-  --color-listened: ;
-  --color-watched: ;
-  --color-played: ;
-  --color-solved: ;
-  --color-saved: ;
-  --color-wished: ;
-  --color-scribble: ;
+  --color-listened: #ff6fb5;
+  --color-watched: #ffc93c;
+  --color-played: #3ef0b6;
+  --color-solved: #c9a7ff;
+  --color-saved: #ff8f4a;
+  --color-wished: #c8f560;
+  --color-scribble: #ff6fb5;
 
-  /* type */
-  --font-display: ;
-  --font-hand: ;
-  --text-label: ;
-  --text-body: ;
-  --text-lead: ;
-  --text-work: ;
+  /* type (fontsource names the variable fonts "<name> Variable") */
+  --font-display: "Anybody Variable", system-ui, sans-serif;
+  --font-hand: "Caveat Variable", cursive;
+  --text-label: 0.8125rem;
+  --text-body: 1.0625rem;
+  --text-lead: clamp(1.625rem, 2.6vw, 2.25rem);
+  --text-work: clamp(2.5rem, 5.4vw, 4.75rem);
 
   /* space: 8px rhythm */
-  --spacing: ;
-  --spacing-gutter: ;
-  --spacing-section: ;
+  --spacing: 0.25rem;
+  --spacing-gutter: 2.5rem;
+  --spacing-section: 6rem;
 
   /* shape and motion */
-  --radius-thumb: ;
-  --radius-card: ;
-  --radius-pill: ;
-  --ease-spring: ;
-  --ease-soft: ;
+  --radius-thumb: 4px;
+  --radius-card: 14px;
+  --radius-pill: 999px;
+  --ease-spring: cubic-bezier(0.3, 1.6, 0.5, 1);
+  --ease-soft: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
 /* not tailwind tokens, just shared variables (no utility classes needed) */
 :root {
-  --dur-quick: ;
-  --dur-base: ;
-  --dur-slow: ;
-  --z-pop: ;
-  --z-bubble: ;
-  --z-overlay: ;
+  --dur-quick: 200ms;
+  --dur-base: 400ms;
+  --dur-slow: 800ms;
+  --z-pop: 5;
+  --z-bubble: 6;
+  --z-overlay: 10;
 }

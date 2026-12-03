@@ -1,17 +1,35 @@
 ---
 /*
-  how i'd build this: the home page loops over the six stats and renders a
-  row for each. until the collectors exist (phase 4) there's no month to
-  show, so every row renders its "no data yet" state. no placeholder numbers.
+  how i'd build this: the home page turns the six stats into row props and
+  hands them to the list. until the collectors exist (phase 4) there's no
+  month to show, so every row renders its "no data yet" state. no
+  placeholder numbers ship. client:load hydrates the list so it can measure
+  and animate in the browser.
 */
 import Base from '../layouts/Base.astro';
-import StatRow from '../components/StatRow/StatRow.svelte';
+import StatList from '../components/StatRow/StatList.svelte';
 import { stats } from '../stats';
+
+const rows = stats.map((s) => ({ stat: s.key, label: s.label, unit: s.unit, status: 'empty' as const }));
 ---
 
 <Base>
-  <h1>In December, I</h1>
-  <ul>
-    {stats.map((s) => <StatRow stat={s.key} label={s.label} unit={s.unit} state="empty" />)}
-  </ul>
+  <section class="report">
+    <h1 class="report__title">In December, I</h1>
+    <StatList client:load rows={rows} />
+  </section>
 </Base>
+
+<style>
+  .report {
+    padding: var(--spacing-gutter);
+    max-width: 90rem;
+    margin: 0 auto;
+  }
+  .report__title {
+    margin: 2.5rem 0 0.5rem;
+    font-size: clamp(1.75rem, 3vw, 2.625rem);
+    font-weight: 400;
+    line-height: 1.1;
+  }
+</style>
