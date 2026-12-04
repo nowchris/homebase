@@ -48,17 +48,25 @@ interface Row {
   detail: Record<string, unknown>;
 }
 
+interface WordleGame {
+  status: string; // WIN, FAIL or IN_PROGRESS
+  currentRowIndex: number; // rows used, so guesses on a win
+  hardMode: boolean;
+}
+
 async function wordle(day: string): Promise<Row | null> {
   const puzzle = await getJson<{ id: number }>(`/svc/wordle/v2/${day}.json`);
   if (!puzzle) return null;
   const state = await getJson<{
     user_id?: number;
-    states: { game_data: { game: { status: string; currentRowIndex: number; hardMode: boolean } } }[];
+    states: { game_data: WordleGame | { game: WordleGame } }[];
   }>(`/svc/games/state/wordleV2/latests?puzzle_ids=${puzzle.id}`);
   if (!state?.user_id) throw new Error('nyt returned no user: the NYT-S cookie has probably expired');
   // enough to tell which account the cookie belongs to without printing it
   console.log(`wordle ${day} (puzzle ${puzzle.id}): account ending ${String(state.user_id).slice(-4)}, ${state.states.length} saved game(s)`);
-  const game = state.states[0]?.game_data?.game;
+  // the game's fields sit right in game_data (older saves nest them one level down)
+  const data = state.states[0]?.game_data;
+  const game = data && 'game' in data && typeof data.game === 'object' ? data.game : (data as WordleGame | undefined);
   if (!game || game.status === 'IN_PROGRESS') return null; // not played, or not finished
   const won = game.status === 'WIN';
   return { day, game: 'wordle', solved: won, score: won ? game.currentRowIndex : null, detail: { hardMode: game.hardMode } };
@@ -67,15 +75,23 @@ async function wordle(day: string): Promise<Row | null> {
 async function mini(day: string): Promise<Row | null> {
   const puzzle = await getJson<{ id: number }>(`/svc/crosswords/v6/puzzle/mini/${day}.json`);
   if (!puzzle) return null;
-  const game = await getJson<{ calcs?: { solved?: boolean; secondsSpentSolving?: number } }>(`/svc/crosswords/v6/game/${puzzle.id}.json`);
+  // the mini's saved game lives in the same games-state service as wordle
+  const state = await getJson<{
+    states: { game_data: { completionFraction?: number; firstSolve?: number | null; firstSolveUsedAid?: boolean; star?: string } }[];
+  }>(`/svc/games/state/crossword_mini/latests?puzzle_ids=${puzzle.id}`);
+  const game = state?.states[0]?.game_data;
   console.log(`mini ${day} (puzzle ${puzzle.id}): ${game ? 'found a game' : 'no game'}`);
-  if (!game?.calcs) return null; // not played
+  if (!game) return null; // not played
+  // firstSolve is the solve time in seconds, set once the grid is finished
+  const solved = game.completionFraction === 1 && typeof game.firstSolve === 'number';
+  if (!solved) return null; // started but not finished
   return {
     day,
     game: 'mini',
-    solved: game.calcs.solved === true,
-    score: game.calcs.secondsSpentSolving ?? null,
-    detail: {},
+    solved: true,
+    score: game.firstSolve!,
+    // "used aid" means a check or reveal; nyt marks those solves with a blue star instead of gold
+    detail: { usedAid: game.firstSolveUsedAid ?? false, star: game.star ?? null },
   };
 }
 
