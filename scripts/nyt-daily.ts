@@ -27,10 +27,13 @@ const headers = { cookie: `NYT-S=${cookie}`, 'user-agent': 'homebase (chris-snow
 
 async function getJson<T>(path: string): Promise<T | null> {
   const res = await fetch(`${NYT}${path}`, { headers, signal: AbortSignal.timeout(10_000) });
+  // always read the body, even on errors: node's fetch keeps the connection
+  // paused until it's read, and an unread one crashes the next request
+  const text = await res.text();
   if (res.status === 401 || res.status === 403) throw new Error(`nyt said ${res.status}: the NYT-S cookie has probably expired`);
   if (res.status === 404) return null; // no game for that day
   if (!res.ok) throw new Error(`${path} answered ${res.status}`);
-  return (await res.json()) as T;
+  return JSON.parse(text) as T;
 }
 
 // eastern dates: today and yesterday, so a late-night game still lands
@@ -74,7 +77,14 @@ async function mini(day: string): Promise<Row | null> {
 }
 
 const days = [easternDay(0), easternDay(1)];
-const rows = (await Promise.all(days.flatMap((d) => [wordle(d), mini(d)]))).filter((r): r is Row => r !== null);
+// one request at a time: four days' worth is quick, and it's gentler on nyt
+const rows: Row[] = [];
+for (const day of days) {
+  for (const look of [wordle, mini]) {
+    const row = await look(day);
+    if (row) rows.push(row);
+  }
+}
 
 const now = new Date().toISOString();
 const quote = (s: string) => `'${s.replace(/'/g, "''")}'`;
