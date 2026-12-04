@@ -5,9 +5,9 @@
 // the public "Up Next" playlist on youtube
 export const PLAYLIST_ID = 'PLGoyWlqpVGqM';
 
-// check every this many hours, at RUN_AT_MINUTE past (eastern)
-export const RUN_EVERY_HOURS = 2;
-export const RUN_AT_MINUTE = 35;
+// once a day, eastern time (12:20 am)
+export const RUN_HOUR = 0;
+export const RUN_MINUTE = 20;
 
 // the api returns 50 videos a page; stop after this many pages
 export const MAX_PAGES = 10;

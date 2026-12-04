@@ -2,8 +2,9 @@
   the knobs for the solved stat.
 */
 
-// how often the solved collector looks for newly imported puzzles
-export const RUN_AT_MINUTE = 45;
+// once a day, eastern time (12:30 am), look for newly imported puzzles
+export const RUN_HOUR = 0;
+export const RUN_MINUTE = 30;
 
 // display names on the flyover card
 export const GAME_NAMES: Record<string, string> = {

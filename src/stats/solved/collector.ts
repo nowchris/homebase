@@ -1,18 +1,22 @@
 /*
   how i'd build this: puzzles arrive from outside the worker (the
   krillion import, later the nyt job), so this collector doesn't fetch
-  anything. once an hour it looks for puzzles saved since their month's
+  anything. once a night it looks for puzzles saved since their month's
   summary was last written and redoes those months. any source can just
-  insert rows and the snow report catches up within the hour.
+  insert rows and the snow report catches up overnight.
 */
 import type { Collector } from '../../collectors';
 import { upsertSummary } from '../../collectors/summary';
-import { RUN_AT_MINUTE } from './knobs';
+import { easternTime } from '../../lib/months';
+import { RUN_HOUR, RUN_MINUTE } from './knobs';
 import { summarizeSolved, type Puzzle } from './summarize';
 
 export const solved: Collector = {
   name: 'solved',
-  due: (now) => now.getUTCMinutes() === RUN_AT_MINUTE,
+  due: (now) => {
+    const { hour, minute } = easternTime(now);
+    return hour === RUN_HOUR && minute === RUN_MINUTE;
+  },
   async run(env) {
     const db = env.DB;
     const stale = await db

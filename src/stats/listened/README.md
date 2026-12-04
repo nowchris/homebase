@@ -7,9 +7,9 @@ The "listened to" row: how many songs I streamed this month, and the most played
 | `knobs.ts` | done | the profile name, api root, which minute it runs, timeout |
 | `fetch.ts` | **you** | asks stats.fm two questions about a month |
 | `compute.ts` | **you** | turns the answers into the row's number, note and highlight |
-| `collector.ts` | done | runs hourly, calls the two above, saves to D1 |
+| `collector.ts` | done | runs nightly at 12:25 am eastern, calls the two above, saves to D1 |
 
-Until `fetch.ts` and `compute.ts` are written, the collector still runs every hour and logs `not written yet` to `sync_runs`. That's expected, and it shows the cron trigger is working.
+Until `fetch.ts` and `compute.ts` are written, the collector still runs every night and logs `not written yet` to `sync_runs`. That's expected, and it shows the cron trigger is working.
 
 ## Steps
 
@@ -34,10 +34,10 @@ Find the field that holds the stream count. It should be around 701, the Novembe
 
 Return `highlight: null` when there's no top track.
 
-**5. Try it locally.** Run `npm run dev`. The collector only runs at minute 7 of the hour, so fire the cron trigger with a time that lands on it (milliseconds; any hour works):
+**5. Try it locally.** Run `npm run dev`. The collector only runs at 12:25 am eastern, so fire the cron trigger with a time that lands on it (milliseconds; this one is 12:25 am on Dec 5):
 
 ```
-http://localhost:4321/cdn-cgi/handler/scheduled?time=1796400420000
+http://localhost:4321/cdn-cgi/handler/scheduled?time=1796448300000
 ```
 
 Then check what it saved:

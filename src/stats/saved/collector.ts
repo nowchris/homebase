@@ -1,5 +1,5 @@
 /*
-  how i'd build this: every couple of hours, page through the playlist
+  how i'd build this: once a night, page through the playlist
   with the youtube data api (50 videos a page, `nextPageToken` points at
   the next one), save anything new, mark anything gone as removed, and
   redo the months that changed.
@@ -10,7 +10,7 @@
 import type { Collector } from '../../collectors';
 import { upsertSummary } from '../../collectors/summary';
 import { easternTime, monthKey, monthRange, previousMonth, type MonthKey } from '../../lib/months';
-import { FIRST_MONTH, MAX_PAGES, PLAYLIST_ID, RUN_AT_MINUTE, RUN_EVERY_HOURS, TIMEOUT_MS } from './knobs';
+import { FIRST_MONTH, MAX_PAGES, PLAYLIST_ID, RUN_HOUR, RUN_MINUTE, TIMEOUT_MS } from './knobs';
 import { summarizeSaved, type SavedVideo } from './summarize';
 
 interface PlaylistPage {
@@ -56,7 +56,7 @@ export const saved: Collector = {
   name: 'saved',
   due: (now) => {
     const { hour, minute } = easternTime(now);
-    return minute === RUN_AT_MINUTE && hour % RUN_EVERY_HOURS === 0;
+    return hour === RUN_HOUR && minute === RUN_MINUTE;
   },
   async run(env, now) {
     const db = env.DB;

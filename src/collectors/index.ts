@@ -28,8 +28,19 @@ export interface Collector {
 
 const collectors: Collector[] = [listened, watched, played, solved, saved, wished];
 
+/*
+  a test run: set this to a minute a few minutes from now (UTC, ISO
+  format), push, and at that minute every collector runs once, whatever
+  its schedule says. afterwards check sync_runs. a time in the past does
+  nothing, so it's safe to leave set.
+*/
+const RUN_ALL_AT = '2026-12-04T19:30Z';
+
+const isTestMinute = (now: Date) => now.toISOString().slice(0, 16) === RUN_ALL_AT.slice(0, 16);
+
 export async function runDue(env: Env, now: Date) {
-  for (const collector of collectors.filter((c) => c.due(now))) {
+  const test = isTestMinute(now);
+  for (const collector of collectors.filter((c) => test || c.due(now))) {
     const started = new Date().toISOString();
     const log = await env.DB.prepare('INSERT INTO sync_runs (collector, started_at) VALUES (?, ?) RETURNING id')
       .bind(collector.name, started)

@@ -1,5 +1,5 @@
 /*
-  how i'd build this: every few hours, read the letterboxd feed (the last
+  how i'd build this: once a night, read the letterboxd feed (the last
   50 or so entries), save any viewing that's new or changed, then redo the
   summary for each month the feed touched. the feed only reaches back a
   few weeks, so older months come from the one-time export import
@@ -12,7 +12,7 @@
 import type { Collector } from '../../collectors';
 import { upsertSummary } from '../../collectors/summary';
 import { easternTime, monthKey, previousMonth } from '../../lib/months';
-import { LETTERBOXD_USER, RUN_AT_MINUTE, RUN_EVERY_HOURS, TIMEOUT_MS } from './knobs';
+import { LETTERBOXD_USER, RUN_HOUR, RUN_MINUTE, TIMEOUT_MS } from './knobs';
 import { parseFeed } from './rss';
 import { summarizeWatched, type Watch } from './summarize';
 
@@ -33,7 +33,7 @@ export const watched: Collector = {
   name: 'watched',
   due: (now) => {
     const { hour, minute } = easternTime(now);
-    return minute === RUN_AT_MINUTE && hour % RUN_EVERY_HOURS === 0;
+    return hour === RUN_HOUR && minute === RUN_MINUTE;
   },
   async run(env, tick) {
     const res = await fetch(`https://letterboxd.com/${LETTERBOXD_USER}/rss/`, { signal: AbortSignal.timeout(TIMEOUT_MS) });

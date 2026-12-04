@@ -5,9 +5,9 @@
 // your letterboxd profile; the feed lives at /<user>/rss/
 export const LETTERBOXD_USER = 'chrisnow';
 
-// check the feed every this many hours, at RUN_AT_MINUTE past
-export const RUN_EVERY_HOURS = 3;
-export const RUN_AT_MINUTE = 20;
+// once a day, eastern time (12:15 am)
+export const RUN_HOUR = 0;
+export const RUN_MINUTE = 15;
 
 // how much of a review the flyover card shows
 export const FIRST_LINE_MAX = 90;
