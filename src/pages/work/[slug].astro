@@ -5,23 +5,273 @@
   projects without a written case study are left out, so no empty pages ship.
   from scratch you'd loop over the files in a build script and write an
   html file for each; astro does that loop for you.
+
+  the page reads top to bottom like the D: Case study page board: title and
+  one-liner, a strip of facts, up to two big numbers, the markdown sections,
+  then a link to the next case study (wrapping back to the first).
 */
-import { getCollection, render } from 'astro:content';
+import { render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
+import { getCaseStudies, type Project } from '../../lib/projects';
 
 export async function getStaticPaths() {
-  const projects = await getCollection('projects', ({ data }) => data.caseStudy);
-  return projects.map((project) => ({ params: { slug: project.id }, props: { project } }));
+  const studies = await getCaseStudies();
+  return studies.map((project, i) => ({
+    params: { slug: project.id },
+    props: {
+      project,
+      // only point somewhere else when there is somewhere else to go
+      next: studies.length > 1 ? studies[(i + 1) % studies.length] : undefined,
+    },
+  }));
 }
 
-const { project } = Astro.props;
+interface Props {
+  project: Project;
+  next?: Project;
+}
+
+const { project, next } = Astro.props;
+const { data } = project;
 const { Content } = await render(project);
+
+// the big numbers borrow the snow report's accents, in order
+const statColors = ['var(--color-listened)', 'var(--color-played)'];
+const liveHost = data.liveUrl ? new URL(data.liveUrl).hostname.replace(/^www\./, '') : undefined;
 ---
 
-<Base title={project.data.title} description={project.data.summary}>
-  <article>
-    <h1>{project.data.title}</h1>
-    <p>{project.data.summary}</p>
-    <Content />
+<Base title={data.title} description={data.summary}>
+  <a class="back" href="/#work">
+    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2 4 7l5 5" /></svg>
+    All work
+  </a>
+
+  <article class="case">
+    <header class="case__intro">
+      <p class="case__kicker">Case study, {data.year}</p>
+      <h1 class="case__title">{data.title}</h1>
+      <p class="case__summary">{data.summary}</p>
+
+      <dl class="case__facts">
+        {data.role && (<div><dt>Role</dt><dd>{data.role}</dd></div>)}
+        <div><dt>Stack</dt><dd>{data.stack.join(', ')}</dd></div>
+        {data.launched && (<div><dt>Launched</dt><dd>{data.launched}</dd></div>)}
+        {liveHost && (<div><dt>Live site</dt><dd><a class="underline" href={data.liveUrl}>{liveHost}</a></dd></div>)}
+      </dl>
+    </header>
+
+    {data.stats && data.stats.length > 0 && (
+      <section class="case__stats" aria-label="By the numbers">
+        {data.stats.slice(0, 2).map((stat, i) => (
+          <div>
+            <p class="case__stat-value" style={`--stat-color: ${statColors[i]}`}>{stat.value}</p>
+            <p class="case__stat-label">{stat.label}</p>
+          </div>
+        ))}
+      </section>
+    )}
+
+    <div class="case__body">
+      <Content />
+    </div>
   </article>
+
+  {next && (
+    <a class="next" href={`/work/${next.id}`}>
+      <span class="next__label">Next case study</span>
+      <span class="next__title">{next.data.title}</span>
+    </a>
+  )}
 </Base>
+
+<style>
+  .back {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(var(--spacing) * 2);
+    min-height: 2.75rem;
+    font-size: 0.9375rem;
+    color: var(--color-frost);
+  }
+
+  .back:hover,
+  .next:hover .next__title {
+    color: var(--color-watched);
+  }
+
+  .case__intro {
+    padding: calc(var(--spacing) * 10) 0 calc(var(--spacing) * 14);
+  }
+
+  .case__kicker {
+    margin: 0 0 calc(var(--spacing) * 2);
+    font-size: 0.9375rem;
+    font-stretch: 115%;
+    color: var(--color-watched);
+  }
+
+  .case__title {
+    margin: 0;
+    font-size: clamp(4rem, 11vw, 11rem);
+    line-height: 0.86;
+    font-weight: 800;
+    font-stretch: 58%;
+    letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
+  }
+
+  .case__summary {
+    max-width: 51rem;
+    margin: calc(var(--spacing) * 7) 0 0;
+    font-size: var(--text-lead);
+    line-height: 1.25;
+    font-weight: 500;
+    font-stretch: 92%;
+  }
+
+  .case__facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: calc(var(--spacing) * 6) calc(var(--spacing) * 14);
+    margin: calc(var(--spacing) * 12) 0 0;
+    padding-top: calc(var(--spacing) * 6);
+    border-top: 1px solid color-mix(in oklab, var(--color-snow) 28%, transparent);
+    font-size: 1rem;
+  }
+
+  .case__facts dt {
+    font-size: var(--text-label);
+    color: var(--color-frost);
+  }
+
+  .case__facts dd {
+    margin: 2px 0 0;
+  }
+
+  .underline {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  .case__stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: calc(var(--spacing) * 8) calc(var(--spacing) * 18);
+    padding: calc(var(--spacing) * 10) 0 calc(var(--spacing) * 18);
+  }
+
+  .case__stat-value {
+    margin: 0;
+    font-size: clamp(4rem, 8vw, 8rem);
+    line-height: 0.9;
+    font-weight: 800;
+    font-stretch: 110%;
+    color: var(--stat-color);
+  }
+
+  .case__stat-label {
+    margin: calc(var(--spacing) * 2) 0 0;
+    color: var(--color-mist);
+  }
+
+  .next {
+    display: block;
+    margin-top: var(--spacing-section);
+    padding: calc(var(--spacing) * 10) 0 calc(var(--spacing) * 4);
+    border-top: 1px solid color-mix(in oklab, var(--color-snow) 28%, transparent);
+  }
+
+  .next__label {
+    display: block;
+    font-size: 0.9375rem;
+    color: var(--color-frost);
+  }
+
+  .next__title {
+    display: block;
+    font-size: clamp(3rem, 7vw, 6.5rem);
+    line-height: 1;
+    font-weight: 700;
+    font-stretch: 58%;
+  }
+
+  /*
+    the markdown sections. markdown comes out flat (h2, p, p, h2, p...), so
+    a two-column grid does the grouping: headings are pinned to the left
+    column, everything else to the right. auto-placement drops a heading
+    onto a fresh row whenever the right column has run past it, which keeps
+    each heading level with its first paragraph.
+    :global because astro scopes styles, and the markdown html isn't written
+    in this file.
+  */
+  .case__body {
+    display: grid;
+    grid-template-columns: minmax(12rem, 1fr) minmax(0, 2fr);
+    column-gap: calc(var(--spacing) * 16);
+    max-width: 66rem;
+    padding-top: calc(var(--spacing) * 6);
+    font-size: 1.125rem;
+    line-height: 1.6;
+  }
+
+  .case__body > :global(*) {
+    grid-column: 2;
+    max-width: 42.5rem;
+    margin: 0 0 calc(var(--spacing) * 6);
+  }
+
+  .case__body > :global(h2) {
+    --section-color: var(--color-listened);
+    grid-column: 1;
+    margin: calc(var(--spacing) * 12) 0 calc(var(--spacing) * 3);
+    font-size: 1.75rem;
+    line-height: 1.15;
+    font-weight: 800;
+    font-stretch: 110%;
+    color: var(--section-color);
+  }
+
+  .case__body > :global(h2:first-child) {
+    margin-top: 0;
+  }
+
+  /* the paragraph that shares a row with its heading needs the same top margin */
+  .case__body > :global(h2 + *) {
+    margin-top: calc(var(--spacing) * 12);
+  }
+
+  .case__body > :global(h2:first-child + *) {
+    margin-top: 0;
+  }
+
+  /* each heading takes the next stat color, wrapping after six */
+  .case__body > :global(h2:nth-of-type(6n + 2)) { --section-color: var(--color-watched); }
+  .case__body > :global(h2:nth-of-type(6n + 3)) { --section-color: var(--color-played); }
+  .case__body > :global(h2:nth-of-type(6n + 4)) { --section-color: var(--color-solved); }
+  .case__body > :global(h2:nth-of-type(6n + 5)) { --section-color: var(--color-saved); }
+  .case__body > :global(h2:nth-of-type(6n + 6)) { --section-color: var(--color-wished); }
+
+  @media (max-width: 48rem) {
+    .case__body {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .case__body > :global(*) {
+      grid-column: 1;
+    }
+    .case__body > :global(h2 + *) {
+      margin-top: 0;
+    }
+  }
+
+  .case__body :global(a) {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  .case__body :global(img) {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    border-radius: var(--radius-card);
+  }
+</style>

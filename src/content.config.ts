@@ -18,7 +18,11 @@ const projects = defineCollection({
     year: z.string(),
     order: z.number(), // position in the list
     caseStudy: z.boolean().default(false),
+    // a case study still being written: built in `npm run dev`, left out of production
+    draft: z.boolean().default(false),
     liveUrl: z.string().url().optional(),
+    linkLabel: z.string().optional(), // overrides "Visit the site" on the row
+    launched: z.string().optional(),
     role: z.string().optional(),
     stats: z.array(z.object({ value: z.string(), label: z.string() })).optional(),
   }),

@@ -1,0 +1,90 @@
+<!--
+  how i'd build this: ask /api/now-playing once on load, then again every
+  30 seconds while the tab is visible (no point polling a background tab).
+  after 5 minutes it stops, so a tab left open all day goes quiet; coming
+  back to the tab asks once and starts a fresh 5 minutes.
+  the answer decides the card: "listening now" with moving bars, "last
+  played" with how long ago, or no card at all if nothing answered.
+
+  from scratch you'd do the same with fetch + setInterval + innerHTML;
+  svelte's $state re-renders the card whenever `now` changes, so the fetch
+  just assigns and the markup follows.
+-->
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import type { NowPlaying } from '../../lib/now-playing';
+  import './NowPlaying.css';
+
+  const POLL_MS = 30_000;
+  const POLL_FOR_MS = 5 * 60_000;
+
+  let now = $state<NowPlaying | null>(null);
+
+  const shown = $derived(now && now.status !== 'unavailable' ? now : null);
+  const kicker = $derived(
+    shown?.status === 'playing' ? 'Listening now' : shown?.status === 'recent' ? `Last played ${ago(shown.endedAt)}` : ''
+  );
+  const artists = $derived(shown ? shown.track.artists.slice(0, 3).join(', ') : '');
+
+  function ago(iso: string) {
+    const minutes = Math.round((Date.now() - Date.parse(iso)) / 60_000);
+    const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+    if (minutes < 60) return rtf.format(-Math.max(minutes, 1), 'minute');
+    if (minutes < 60 * 24) return rtf.format(-Math.round(minutes / 60), 'hour');
+    return rtf.format(-Math.round(minutes / 1440), 'day');
+  }
+
+  async function refresh() {
+    try {
+      const res = await fetch('/api/now-playing');
+      now = (await res.json()) as NowPlaying;
+    } catch {
+      // keep whatever we showed last rather than flashing the card away
+    }
+  }
+
+  onMount(() => {
+    let startedAt = Date.now();
+    refresh();
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible' && Date.now() - startedAt < POLL_FOR_MS) refresh();
+    }, POLL_MS);
+    // coming back to the tab asks right away and restarts the 5 minutes
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      startedAt = Date.now();
+      refresh();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  });
+</script>
+
+{#if shown}
+  <svelte:element
+    this={shown.track.url ? 'a' : 'div'}
+    href={shown.track.url}
+    class="now-playing"
+    data-status={shown.status}
+    aria-live="polite"
+  >
+    {#if shown.track.image}
+      <img class="now-playing__art" src={shown.track.image} alt="" width="56" height="56" loading="lazy" />
+    {:else}
+      <span class="now-playing__art" aria-hidden="true"></span>
+    {/if}
+    <span class="now-playing__text">
+      <span class="now-playing__kicker">
+        {#if shown.status === 'playing'}
+          <span class="now-playing__bars" aria-hidden="true"><i></i><i></i><i></i></span>
+        {/if}
+        {kicker}
+      </span>
+      <span class="now-playing__title">{shown.track.name}</span>
+      <span class="now-playing__artist">{artists}</span>
+    </span>
+  </svelte:element>
+{/if}

@@ -1,0 +1,130 @@
+---
+/*
+  how i'd build this: one row per project, in the order their files say.
+  each row decides where it goes: its case study if one is written, the
+  live site if there isn't, or nowhere (a plain row, not a link) if
+  there's neither.
+
+  from scratch this is a loop over an array writing <a> or <div>; astro's
+  dynamic tag (`const Row = ... ; <Row>`) picks the element per row so the
+  markup isn't written twice.
+*/
+import { getProjects, hasPage } from '../lib/projects';
+
+const projects = await getProjects();
+
+// each row's stack line borrows the next stat color, like the canvas
+const accents = ['watched', 'played', 'listened', 'solved', 'saved', 'wished'];
+
+const rows = projects.map((p, i) => {
+  const study = hasPage(p);
+  const href = study ? `/work/${p.id}` : p.data.liveUrl;
+  return {
+    id: p.id,
+    title: p.data.title,
+    summary: p.data.summary,
+    stack: p.data.stack.slice(0, 2).join(', '),
+    accent: `var(--color-${accents[i % accents.length]})`,
+    href,
+    label: study ? 'Read the case study' : p.data.linkLabel ?? 'Visit the site',
+    external: !study && Boolean(href),
+  };
+});
+---
+
+<section class="work" id="work" aria-labelledby="work-title">
+  <h2 class="work__title" id="work-title">Selected work</h2>
+  {rows.map((row) => {
+    const Row = row.href ? 'a' : 'div';
+    return (
+      <Row class="work__row" href={row.href} style={`--row-accent: ${row.accent}`}>
+        <span class="work__name">{row.title}</span>
+        <span class="work__about">
+          {row.summary} <span class="work__stack">{row.stack}</span>
+          {row.href && (
+            <span class="work__cta">
+              {row.label}
+              {row.external ? (
+                <svg aria-hidden="true" width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 2.5H2.5v9h9v-3M8 2.5h3.5V6M11.5 2.5 6 8" /></svg>
+              ) : (
+                <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7h9M7.5 3 11.5 7l-4 4" /></svg>
+              )}
+            </span>
+          )}
+        </span>
+      </Row>
+    );
+  })}
+</section>
+
+<style>
+  .work {
+    --work-rule: 1px solid color-mix(in oklab, var(--color-snow) 28%, transparent);
+    padding-bottom: calc(var(--spacing) * 6);
+  }
+
+  .work__title {
+    margin: 0 0 calc(var(--spacing) * 4);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    font-stretch: 110%;
+    color: var(--color-frost);
+  }
+
+  .work__row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: calc(var(--spacing) * 2) calc(var(--spacing) * 10);
+    padding: calc(var(--spacing) * 5.5) 0;
+    border-top: var(--work-rule);
+  }
+
+  .work__row:last-child {
+    border-bottom: var(--work-rule);
+  }
+
+  .work__name {
+    font-size: var(--text-work);
+    font-weight: 700;
+    font-stretch: 58%;
+    line-height: 1;
+    transition: font-stretch var(--dur-base) var(--ease-soft);
+  }
+
+  /* the name stretches a little on hover, the same idea as the stats */
+  a.work__row:hover .work__name {
+    font-stretch: 72%;
+  }
+
+  .work__about {
+    flex: 0 1 25rem;
+    color: var(--color-mist);
+  }
+
+  .work__stack {
+    color: var(--row-accent);
+  }
+
+  .work__cta {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--spacing) * 1.5);
+    margin-top: calc(var(--spacing) * 2.5);
+    font-size: 0.875rem;
+    font-weight: 600;
+    font-stretch: 110%;
+    color: var(--color-snow);
+  }
+
+  a.work__row:hover .work__cta {
+    color: var(--color-watched);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .work__name {
+      transition: none;
+    }
+  }
+</style>

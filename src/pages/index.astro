@@ -4,10 +4,13 @@
   hands them to the list. until the collectors exist (phase 4) there's no
   month to show, so every row renders its "no data yet" state. no
   placeholder numbers ship. client:load hydrates the list so it can measure
-  and animate in the browser.
+  and animate in the browser. now playing renders nothing on the server and
+  fills itself in from /api/now-playing once it loads.
 */
 import Base from '../layouts/Base.astro';
 import StatList from '../components/StatRow/StatList.svelte';
+import NowPlaying from '../components/NowPlaying/NowPlaying.svelte';
+import WorkList from '../components/WorkList.astro';
 import { stats } from '../stats';
 
 const rows = stats.map((s) => ({ stat: s.key, label: s.label, unit: s.unit, status: 'empty' as const }));
@@ -15,16 +18,23 @@ const rows = stats.map((s) => ({ stat: s.key, label: s.label, unit: s.unit, stat
 
 <Base>
   <section class="report">
+    <!-- above the title so it doesn't split "In December, I / listened to" -->
+    <div class="report__now" id="now">
+      <NowPlaying client:load />
+    </div>
     <h1 class="report__title">In December, I</h1>
     <StatList client:load rows={rows} />
   </section>
+
+  <WorkList />
 </Base>
 
 <style>
   .report {
-    padding: var(--spacing-gutter);
-    max-width: 90rem;
-    margin: 0 auto;
+    padding-bottom: var(--spacing-section);
+  }
+  .report__now {
+    margin-top: 2.5rem;
   }
   .report__title {
     margin: 2.5rem 0 0.5rem;

@@ -36,19 +36,99 @@ const canonical = new URL(Astro.url.pathname, 'https://chris-snow.com');
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
+
+    <!-- tints the browser chrome on phones to match the page -->
+    <meta name="theme-color" content="#1c2bb8" />
   </head>
   <body>
-    <header>
-      <a href="/">chris snow</a>
-      <!-- the speech bubble lands here in phase 8 -->
-    </header>
+    <div class="page">
+      <header class="site-header">
+        <a class="site-header__mark" href="/" aria-label="chris snow, home">chris snow</a>
+        <!-- the speech bubble lands here in phase 8 -->
+        <nav class="site-nav" aria-label="Main">
+          <a href="/#work">Work</a>
+          <a href="/#now">Now</a>
+          <a href="/about" aria-current={Astro.url.pathname.startsWith('/about') ? 'page' : undefined}>About</a>
+        </nav>
+      </header>
 
-    <main>
-      <slot />
-    </main>
+      <main>
+        <slot />
+      </main>
 
-    <footer>
-      <!-- the snowflake easter egg lands here in phase 8 -->
-    </footer>
+      <footer class="site-footer">
+        <p>Made in New York, where it occasionally snows.</p>
+        <!-- the snowflake easter egg lands next to that line in phase 8 -->
+        <nav class="site-footer__links" aria-label="Elsewhere">
+          <a href="https://github.com/nowchris">GitHub</a>
+          <a href="https://letterboxd.com/chrisnow/">Letterboxd</a>
+          <a href="https://stats.fm/chrisnow">stats.fm</a>
+        </nav>
+      </footer>
+    </div>
   </body>
 </html>
+
+<style>
+  /* one centered column every page shares; pages only add their own sections */
+  .page {
+    max-width: 82.5rem;
+    margin: 0 auto;
+    padding: 0 var(--spacing-gutter);
+  }
+
+  .site-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: calc(var(--spacing) * 4);
+    padding: calc(var(--spacing) * 7) 0;
+  }
+
+  .site-header__mark {
+    font-size: 1.1875rem;
+    font-weight: 800;
+    font-stretch: 125%;
+  }
+
+  .site-nav,
+  .site-footer__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: calc(var(--spacing) * 6);
+    font-size: 0.9375rem;
+    font-stretch: 110%;
+  }
+
+  .site-nav {
+    gap: calc(var(--spacing) * 7);
+  }
+
+  .site-nav a:hover,
+  .site-footer a:hover,
+  .site-nav a[aria-current='page'] {
+    color: var(--color-watched);
+  }
+
+  .site-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: calc(var(--spacing) * 5);
+    padding: var(--spacing-section) 0 calc(var(--spacing) * 12);
+    font-size: 0.9375rem;
+    color: var(--color-mist);
+  }
+
+  .site-footer p {
+    margin: 0;
+  }
+
+  @media (max-width: 40rem) {
+    .page {
+      padding: 0 calc(var(--spacing) * 5);
+    }
+  }
+</style>
