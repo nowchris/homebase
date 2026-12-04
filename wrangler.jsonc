@@ -22,5 +22,12 @@
 			"database_id": "fdcd685d-ea1c-4fdd-9722-a2aa84bd9a1a",
 			"migrations_dir": "migrations"
 		}
+	],
+	// keys live in the account's secrets store, never in the repo;
+	// each binding hands its secret over with `await env.NAME.get()`
+	"secrets_store_secrets": [
+		{ "binding": "STEAM_API_KEY", "store_id": "1618cbc8b6a74da78ffd72b7789ba551", "secret_name": "STEAM_API_KEY" },
+		{ "binding": "STEAM_ID64", "store_id": "1618cbc8b6a74da78ffd72b7789ba551", "secret_name": "STEAM_ID64" },
+		{ "binding": "YOUTUBE_API_KEY", "store_id": "1618cbc8b6a74da78ffd72b7789ba551", "secret_name": "YOUTUBE_API_KEY" }
 	]
 }

@@ -13,6 +13,11 @@
   `Collector`, then add it to the list below.
 */
 import { listened } from '../stats/listened/collector';
+import { watched } from '../stats/watched/collector';
+import { played } from '../stats/played/collector';
+import { wished } from '../stats/wished/collector';
+import { saved } from '../stats/saved/collector';
+import { solved } from '../stats/solved/collector';
 
 export interface Collector {
   name: string;
@@ -21,7 +26,7 @@ export interface Collector {
   run(env: Env, now: Date): Promise<number>;
 }
 
-const collectors: Collector[] = [listened];
+const collectors: Collector[] = [listened, watched, played, solved, saved, wished];
 
 export async function runDue(env: Env, now: Date) {
   for (const collector of collectors.filter((c) => c.due(now))) {

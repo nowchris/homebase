@@ -28,3 +28,6 @@ pnpm-debug.log*
 
 .wrangler/
 worker-configuration.d.ts
+
+# private exports and generated imports
+data/

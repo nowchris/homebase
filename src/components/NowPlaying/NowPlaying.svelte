@@ -39,7 +39,8 @@
 
   async function refresh() {
     try {
-      const res = await fetch('/api/now-playing');
+      // no-store: always ask the route, never a copy the browser kept
+      const res = await fetch('/api/now-playing', { cache: 'no-store' });
       now = (await res.json()) as NowPlaying;
     } catch {
       // keep whatever we showed last rather than flashing the card away

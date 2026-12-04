@@ -77,8 +77,18 @@ export const GET: APIRoute = async ({ request }) => {
   const cache = await caches.open('now-playing');
   const key = new Request(new URL('/api/now-playing', request.url));
 
+  // two different cache rules: our worker cache keeps the answer for 60
+  // seconds, but browsers must never keep it. cloudflare's "browser cache
+  // TTL" setting stretches a short public max-age to 4 hours on the way
+  // out, which froze the card on one song, so visitors get no-store.
+  const forBrowser = (res: Response) => {
+    const out = new Response(res.body, res);
+    out.headers.set('cache-control', 'private, no-store');
+    return out;
+  };
+
   const cached = await cache.match(key);
-  if (cached) return cached;
+  if (cached) return forBrowser(cached);
 
   const body = await lookup();
   const response = Response.json(body, {
@@ -89,5 +99,5 @@ export const GET: APIRoute = async ({ request }) => {
   // don't remember failures, try again on the next request
   if (body.status !== 'unavailable') await cache.put(key, response.clone());
 
-  return response;
+  return forBrowser(response);
 };
