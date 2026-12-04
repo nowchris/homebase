@@ -5,7 +5,7 @@
   solved that day.
 */
 import type { Summary } from '../../collectors/summary';
-import { ALL_GAMES_CONNECTED, GAME_NAMES } from './knobs.ts';
+import { ALL_GAMES_FROM, GAME_NAMES } from './knobs.ts';
 
 export interface Puzzle {
   day: string;
@@ -14,7 +14,7 @@ export interface Puzzle {
   score: number | null;
 }
 
-export function summarizeSolved(puzzles: Puzzle[]): Summary {
+export function summarizeSolved(month: string, puzzles: Puzzle[]): Summary {
   const solved = puzzles.filter((p) => p.solved);
   const best = solved.filter((p) => p.game === 'krillion' && p.score !== null).sort((a, b) => b.score! - a.score!)[0];
   const sameDay = best ? solved.filter((p) => p.day === best.day && p.game !== 'krillion').map((p) => GAME_NAMES[p.game] ?? p.game) : [];
@@ -22,7 +22,7 @@ export function summarizeSolved(puzzles: Puzzle[]): Summary {
 
   return {
     value: solved.length,
-    status: ALL_GAMES_CONNECTED ? 'ready' : 'approx',
+    status: month >= ALL_GAMES_FROM ? 'ready' : 'approx',
     note: games.length ? games.join(', ') : null,
     highlight: best
       ? {

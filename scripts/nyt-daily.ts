@@ -1,0 +1,91 @@
+/*
+  how i'd build this: runs in github actions every night (see
+  .github/workflows/nyt.yml), because it needs my NYT-S cookie and that
+  cookie should never sit on the public site's worker. it asks the nyt
+  games api how today's and yesterday's wordle and mini went for my
+  account, and writes the answers as puzzle rows into a .sql file that
+  the workflow runs against D1. the solved collector picks them up at
+  12:30 am.
+
+  from scratch this is two fetches per game with a cookie header. the
+  only trick is that each game has its own puzzle id per date, so it's
+  "look up the id for the date, then look up my game for that id".
+
+  run it locally (cookie from your logged-in browser, never committed):
+    NYT_S=... node scripts/nyt-daily.ts
+*/
+import { writeFileSync, mkdirSync } from 'node:fs';
+
+const cookie = process.env.NYT_S;
+if (!cookie) {
+  console.error('NYT_S is not set');
+  process.exit(1);
+}
+
+const NYT = 'https://www.nytimes.com';
+const headers = { cookie: `NYT-S=${cookie}`, 'user-agent': 'homebase (chris-snow.com)' };
+
+async function getJson<T>(path: string): Promise<T | null> {
+  const res = await fetch(`${NYT}${path}`, { headers, signal: AbortSignal.timeout(10_000) });
+  if (res.status === 401 || res.status === 403) throw new Error(`nyt said ${res.status}: the NYT-S cookie has probably expired`);
+  if (res.status === 404) return null; // no game for that day
+  if (!res.ok) throw new Error(`${path} answered ${res.status}`);
+  return (await res.json()) as T;
+}
+
+// eastern dates: today and yesterday, so a late-night game still lands
+const easternDay = (offsetDays: number) =>
+  new Date(Date.now() - offsetDays * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+
+interface Row {
+  day: string;
+  game: 'wordle' | 'mini';
+  solved: boolean;
+  score: number | null; // wordle guesses, mini seconds
+  detail: Record<string, unknown>;
+}
+
+async function wordle(day: string): Promise<Row | null> {
+  const puzzle = await getJson<{ id: number }>(`/svc/wordle/v2/${day}.json`);
+  if (!puzzle) return null;
+  const state = await getJson<{
+    user_id?: number;
+    states: { game_data: { game: { status: string; currentRowIndex: number; hardMode: boolean } } }[];
+  }>(`/svc/games/state/wordleV2/latests?puzzle_ids=${puzzle.id}`);
+  if (!state?.user_id) throw new Error('nyt returned no user: the NYT-S cookie has probably expired');
+  const game = state.states[0]?.game_data?.game;
+  if (!game || game.status === 'IN_PROGRESS') return null; // not played, or not finished
+  const won = game.status === 'WIN';
+  return { day, game: 'wordle', solved: won, score: won ? game.currentRowIndex : null, detail: { hardMode: game.hardMode } };
+}
+
+async function mini(day: string): Promise<Row | null> {
+  const puzzle = await getJson<{ id: number }>(`/svc/crosswords/v6/puzzle/mini/${day}.json`);
+  if (!puzzle) return null;
+  const game = await getJson<{ calcs?: { solved?: boolean; secondsSpentSolving?: number } }>(`/svc/crosswords/v6/game/${puzzle.id}.json`);
+  if (!game?.calcs) return null; // not played
+  return {
+    day,
+    game: 'mini',
+    solved: game.calcs.solved === true,
+    score: game.calcs.secondsSpentSolving ?? null,
+    detail: {},
+  };
+}
+
+const days = [easternDay(0), easternDay(1)];
+const rows = (await Promise.all(days.flatMap((d) => [wordle(d), mini(d)]))).filter((r): r is Row => r !== null);
+
+const now = new Date().toISOString();
+const quote = (s: string) => `'${s.replace(/'/g, "''")}'`;
+const lines = rows.map(
+  (r) =>
+    `INSERT INTO puzzles (day, game, solved, score, detail, source, saved_at) VALUES (${quote(r.day)}, ${quote(r.game)}, ${r.solved ? 1 : 0}, ${
+      r.score ?? 'NULL'
+    }, ${quote(JSON.stringify(r.detail))}, 'nyt', ${quote(now)}) ON CONFLICT (day, game) DO UPDATE SET solved = excluded.solved, score = excluded.score, detail = excluded.detail, saved_at = excluded.saved_at;`
+);
+
+mkdirSync('data', { recursive: true });
+// an empty file still runs cleanly in wrangler, so a no-game night isn't an error
+writeFileSync('data/nyt.sql', lines.join('\n') + '\n');
+console.log(`${days.join(' and ')}: ${rows.map((r) => `${r.game} ${r.day} ${r.solved ? 'solved' : 'not solved'}`).join(', ') || 'no finished games'}`);

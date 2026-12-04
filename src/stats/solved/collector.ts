@@ -33,7 +33,7 @@ export const solved: Collector = {
           .prepare('SELECT day, game, solved, score FROM puzzles WHERE substr(day, 1, 7) = ?')
           .bind(month)
           .all<Puzzle>();
-        return upsertSummary(db, month, 'solved', summarizeSolved(results));
+        return upsertSummary(db, month, 'solved', summarizeSolved(month, results));
       })
     );
     if (writes.length) await db.batch(writes);

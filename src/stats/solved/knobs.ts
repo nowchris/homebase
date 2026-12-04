@@ -13,6 +13,6 @@ export const GAME_NAMES: Record<string, string> = {
   mini: 'The Mini',
 };
 
-// wordle and the mini aren't collected yet (see README), so a month that
-// only has krillion is marked approximate. flip this once they are.
-export const ALL_GAMES_CONNECTED = false;
+// wordle and the mini are collected from dec 4 2026 (the nyt job), so
+// months before this one are missing them and are marked approximate
+export const ALL_GAMES_FROM = '2027-03';
