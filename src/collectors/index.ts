@@ -18,6 +18,7 @@ import { played } from '../stats/played/collector';
 import { wished } from '../stats/wished/collector';
 import { saved } from '../stats/saved/collector';
 import { solved } from '../stats/solved/collector';
+import { totals } from './totals';
 
 export interface Collector {
   name: string;
@@ -26,7 +27,8 @@ export interface Collector {
   run(env: Env, now: Date): Promise<number>;
 }
 
-const collectors: Collector[] = [listened, watched, played, solved, saved, wished];
+// totals goes last: it records the season totals after everything else has run
+const collectors: Collector[] = [listened, watched, played, solved, saved, wished, totals];
 
 /*
   a test run: set this to a minute a few minutes from now (UTC, ISO

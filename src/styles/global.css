@@ -6,6 +6,8 @@
 @import "@fontsource-variable/caveat";
 
 html {
+  /* the bars overshoot as they bounce in; clip keeps that from adding a sideways scroll */
+  overflow-x: clip;
   background: var(--color-cobalt);
   color: var(--color-snow);
   font-family: var(--font-display);

@@ -70,7 +70,8 @@ export function bounceIn(parts: BounceParts, target: Shape, delay = 0) {
     .fromTo(bar, { scaleX: 0.04 }, { scaleX: 1.08, duration: 0.45, ease: 'power3.out' }, 0)
     .to(bar, { scaleX: 1, duration: 0.55, ease: 'sine.inOut' }, 0.45);
 
-  if (marker) tl.fromTo(marker, { scale: 0 }, { scale: 1, duration: 0.5, ease: 'back.out(3)' }, 0.75);
+  // clearProps hands the marker's transform back to css afterwards, so its hover grow works
+  if (marker) tl.fromTo(marker, { scale: 0 }, { scale: 1, duration: 0.5, ease: 'back.out(3)', clearProps: 'transform' }, 0.75);
 
   const trigger = ScrollTrigger.create({
     trigger: value,

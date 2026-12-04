@@ -62,7 +62,7 @@
 /* the big stat: its size comes from the list (--fit), its shape from bounce.ts */
 .stat-row__value {
   display: inline-block;
-  align-self: flex-start; /* size to the text, not the row, so fit.ts can measure it */
+  align-self: flex-start;
   white-space: nowrap;
   font-size: var(--fit, clamp(2.75rem, 9vw, 10rem));
   line-height: 0.84;
@@ -99,6 +99,10 @@
 
 .stat-row__marker {
   position: absolute;
+  z-index: 1;
+  padding: 0;
+  cursor: pointer;
+  transition: transform var(--dur-quick) var(--ease-spring);
   top: 50%;
   width: var(--stat-marker-size);
   height: var(--stat-marker-size);
@@ -111,10 +115,181 @@
   box-shadow: 0 0 0 2px var(--color-cobalt);
 }
 
+.stat-row__marker:disabled {
+  cursor: default;
+}
+
+.stat-row__marker:not(:disabled):hover,
+.stat-row__marker[aria-expanded='true'] {
+  transform: scale(1.15);
+}
+
+.stat-row__marker:focus-visible {
+  outline: 2px solid var(--color-watched);
+  outline-offset: 3px;
+}
+
+/* a bigger invisible target for thumbs, the dot itself stays 2rem */
+.stat-row__marker::after {
+  content: '';
+  position: absolute;
+  inset: -0.5rem;
+}
+
 .stat-row__marker svg {
   fill: none;
   stroke: var(--color-cobalt-deep);
   stroke-width: 2.2;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+
+/* the big stat and its "+N since yesterday" */
+.stat-row__figure {
+  display: flex;
+  align-items: flex-start;
+  gap: calc(var(--spacing) * 2);
+  min-width: 0;
+}
+
+.stat-row__pop {
+  flex: none;
+  margin-top: 0.2em;
+  padding: 0.15em 0.55em;
+  border-radius: var(--radius-pill);
+  background: var(--stat-color);
+  color: var(--color-cobalt-deep);
+  font-size: clamp(0.875rem, 1.6vw, 1.25rem);
+  font-weight: 800;
+  font-stretch: 110%;
+  font-variant-numeric: tabular-nums;
+  transform-origin: 0 100%;
+}
+
+/*
+  the highlight card from the canvas: a snow card that rises from the
+  marker, with a little notch pointing back down at it. it lines up with
+  the marker using --at (the same percent as the bar) and opens to
+  whichever side has room.
+*/
+.stat-row__card {
+  --card-w: min(21.25rem, calc(100vw - 2.5rem));
+  position: absolute;
+  z-index: var(--z-pop);
+  bottom: calc(var(--stat-marker-size) / 2 + 0.875rem);
+  width: var(--card-w);
+  animation: card-in var(--dur-quick) var(--ease-spring);
+  transform-origin: var(--origin) 100%;
+}
+
+.stat-row__card[data-side='right'] {
+  --origin: 0%;
+  left: clamp(0px, calc(var(--at) - 1.5rem), calc(100% - var(--card-w)));
+}
+
+.stat-row__card[data-side='left'] {
+  --origin: 100%;
+  right: clamp(0px, calc(100% - var(--at) - 1.5rem), calc(100% - var(--card-w)));
+}
+
+/* the notch, pointing at the marker */
+.stat-row__card::after {
+  content: '';
+  position: absolute;
+  bottom: -7px;
+  width: 14px;
+  height: 14px;
+  background: var(--color-snow);
+  border-radius: 2px;
+  transform: rotate(45deg);
+}
+
+.stat-row__card[data-side='right']::after { left: 1.1rem; }
+.stat-row__card[data-side='left']::after { right: 1.1rem; }
+
+.stat-row__card-body {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--spacing) * 3.5);
+  padding: calc(var(--spacing) * 3.5) calc(var(--spacing) * 10) calc(var(--spacing) * 3.5) calc(var(--spacing) * 3.5);
+  background: var(--color-snow);
+  color: var(--color-cobalt-deep);
+  border-radius: var(--stat-card-radius);
+  box-shadow: 0 18px 40px rgb(8 12 70 / 0.45);
+}
+
+/* thumbnails take the shape of what they show */
+.stat-row__thumb {
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--radius-thumb);
+  background: var(--stat-color);
+  object-fit: cover;
+}
+.stat-row[data-stat='watched'] .stat-row__thumb { width: 2rem; height: 3rem; }
+.stat-row[data-stat='played'] .stat-row__thumb,
+.stat-row[data-stat='wished'] .stat-row__thumb { width: 5.25rem; height: 2.5rem; }
+.stat-row[data-stat='saved'] .stat-row__thumb { width: 4.5rem; height: 2.5rem; }
+
+.stat-row__card-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.stat-row__kicker {
+  font-size: 0.75rem;
+  font-stretch: 115%;
+  color: color-mix(in oklab, var(--color-cobalt-deep) 70%, var(--color-cobalt));
+}
+
+.stat-row__card-title {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  font-stretch: 95%;
+}
+
+.stat-row__card-sub {
+  font-size: 0.8125rem;
+  color: color-mix(in oklab, var(--color-cobalt-deep) 80%, var(--color-cobalt));
+}
+
+.stat-row__card-sub strong {
+  font-weight: 700;
+}
+
+.stat-row__close {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 2.75rem;
+  height: 2.75rem;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-cobalt);
+  cursor: pointer;
+}
+
+.stat-row__close svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+@keyframes card-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.92); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stat-row__card { animation: none; }
+  .stat-row__marker { transition: none; }
 }

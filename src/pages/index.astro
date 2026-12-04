@@ -1,14 +1,14 @@
 ---
 /*
-  how i'd build this: the home page shows last month, the snow report for
-  a month that's finished. it renders on each request (prerender = false)
-  so the month and numbers are always current; one D1 query fetches every
-  row. a stat with no summary yet shows its "no data yet" state, so no
+  how i'd build this: the home page is this season, live. collectors
+  update their numbers every night, so the page renders on each request
+  (prerender = false) and adds up the season's months from D1. each row
+  also gets its change since yesterday, which the row counts up and pops
+  as "+N". a stat with nothing this season shows "no data yet", so no
   placeholder numbers ever ship.
 
   client:load hydrates the list so it can measure and animate in the
-  browser. now playing renders nothing on the server and fills itself in
-  from /api/now-playing once it loads.
+  browser. now playing fills itself in from /api/now-playing once loaded.
 */
 import Base from '../layouts/Base.astro';
 import StatList from '../components/StatRow/StatList.svelte';
@@ -16,14 +16,15 @@ import NowPlaying from '../components/NowPlaying/NowPlaying.svelte';
 import WorkList from '../components/WorkList.astro';
 import { env } from 'cloudflare:workers';
 import { stats } from '../stats';
-import { monthKey, monthRange, previousMonth } from '../lib/months';
-import { getMonthSummaries } from '../lib/summaries';
+import { currentSeason, seasonLabel } from '../lib/seasons';
+import { getSeasonSummaries } from '../lib/summaries';
 
 export const prerender = false;
 
-const month = previousMonth(monthKey(new Date()));
-const monthName = monthRange(month).start.toLocaleString('en-US', { month: 'long', timeZone: 'America/New_York' });
-const summaries = await getMonthSummaries(env.DB, month);
+const now = new Date();
+const today = now.toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+const season = currentSeason(now);
+const summaries = await getSeasonSummaries(env.DB, season, today);
 
 const rows = stats.map((s) => {
   const summary = summaries.get(s.key);
@@ -35,17 +36,19 @@ const rows = stats.map((s) => {
     percent: summary?.percent ?? 0,
     note: summary?.note ?? '',
     status: summary?.status ?? ('empty' as const),
+    delta: summary?.delta ?? null,
+    highlight: summary?.highlight ?? null,
   };
 });
 ---
 
 <Base>
   <section class="report">
-    <!-- above the title so it doesn't split "In November, I / listened to" -->
+    <!-- above the title so it doesn't split "This winter, I / listened to" -->
     <div class="report__now" id="now">
       <NowPlaying client:load />
     </div>
-    <h1 class="report__title">In {monthName}, I</h1>
+    <h1 class="report__title">This {seasonLabel(season)}, I</h1>
     <StatList client:load rows={rows} />
   </section>
 
