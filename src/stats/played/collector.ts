@@ -7,7 +7,7 @@
 import type { Collector } from '../../collectors';
 import { upsertSummary } from '../../collectors/summary';
 import { easternTime, monthKey, previousMonth } from '../../lib/months';
-import { getOwnedGames } from '../../lib/steam';
+import { getAppDetails, getOwnedGames } from '../../lib/steam';
 import { SNAPSHOT_HOUR, SNAPSHOT_MINUTE } from './knobs';
 import { summarizePlayed, type Snapshot } from './summarize';
 
@@ -35,8 +35,15 @@ export async function resummarizePlayed(db: D1Database, month: string) {
     db.prepare('SELECT * FROM steam_snapshots WHERE day = ?').bind(day).all<Snapshot>().then((r) => r.results);
   const [start, end] = await Promise.all([snap(list[0]), snap(list[list.length - 1])]);
 
-  const summary = summarizePlayed(month, start, end);
-  return summary ? upsertSummary(db, month, 'played', summary) : null;
+  const result = summarizePlayed(month, start, end);
+  if (!result) return null;
+  const { topAppid, ...summary } = result;
+  // the most played game's real banner (one store request), in place of the guessed one
+  if (summary.highlight && topAppid) {
+    const details = await getAppDetails(topAppid).catch(() => null);
+    if (details?.image) summary.highlight.image = details.image;
+  }
+  return upsertSummary(db, month, 'played', summary);
 }
 
 export const played: Collector = {

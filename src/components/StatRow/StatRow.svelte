@@ -15,11 +15,11 @@
     its width and weight come from `percent`, bounce.ts animates it in and
     tick.ts counts it up.
   */
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import type { StatKey } from '../../stats';
   import type { Highlight } from '../../lib/summaries';
   import { bounceIn, paint } from '../../lib/motion/bounce';
-  import { tickUp } from '../../lib/motion/tick';
+  import { tickNow, tickUp } from '../../lib/motion/tick';
   import { icons } from './icons';
   import { live } from '../../lib/live.svelte';
   import './StatRow.css';
@@ -43,6 +43,10 @@
   const grew = $derived(hasData && delta !== null && delta > 0);
   // the number on screen; tick.ts walks it up from yesterday's total
   let shown = $state(value ?? 0);
+  // the floating "+N": what it says right now (yesterday's growth, then each live bump)
+  let popText = $state(delta !== null && delta > 0 ? delta : 0);
+  // everything gained since yesterday, for screen readers, which don't see the float
+  let gained = $state(delta !== null && delta > 0 ? delta : 0);
   const unitWord = $derived(shown === 1 ? unit[0] : unit[1]);
 
   // a quiet season reads narrow and light, a busy one wide and heavy
@@ -66,6 +70,33 @@
       : highlight
   );
   const showMarker = $derived(hasData || liveTrack !== null);
+  // a single eighth note, for the notes that fly out of the live dot (the listened icon is a pair)
+  const single = 'M10 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0z M10 18V4l7 3';
+
+  /*
+    listened is the one stat that updates live: the now playing poll also
+    brings the season's stream count from stats.fm. when it's ahead of the
+    number on screen, count up to it and grow the pill. this only happens
+    while someone has the page open, because that's the only time it polls.
+  */
+  let target = value ?? 0;
+  // the "since yesterday" count-up hasn't played yet; until it does, it carries live updates too
+  let ticked = !(hasData && delta !== null && delta > 0);
+  $effect(() => {
+    const total = live.streams;
+    if (stat !== 'listened' || !hasData || total === null || total <= target) return;
+    const added = total - target;
+    gained += added;
+    target = total;
+    if (ticked) {
+      const from = shown;
+      popText = added;
+      tick().then(() => tickNow((n) => (shown = n), popEl, from, total));
+    } else {
+      // the first count-up hasn't played yet: it'll carry this too, so its "+N" says the lot
+      popText = gained;
+    }
+  });
 
   // the card sits to the right of the marker in the first half of the bar,
   // to its left in the second half, so it never runs off the edge
@@ -79,25 +110,8 @@
   let open = $state(false);
   let hoverTimer: ReturnType<typeof setTimeout> | undefined;
   let openedByHover = false;
-  // once someone closes the live card, leave it closed until the song changes
-  let closedFor = $state<string | null>(null);
 
-  // open while a song plays; close again when it stops, if the song is what opened it
-  let openedByLive = false;
-  $effect(() => {
-    if (liveTrack && closedFor !== liveTrack.name) {
-      open = true;
-      openedByLive = true;
-    } else if (!liveTrack && openedByLive) {
-      open = false;
-      openedByLive = false;
-    }
-  });
-
-  const close = () => {
-    open = false;
-    if (liveTrack) closedFor = liveTrack.name;
-  };
+  const close = () => (open = false);
 
   // hover opens it on a mouse; taps and keyboard use the button itself
   const finePointer = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches;
@@ -121,17 +135,55 @@
     openedByHover = false;
   };
 
+  /*
+    notes: while a song plays, a new note leaves the dot every so often
+    (a random gap, so it never settles into a pattern), each with its own
+    direction, distance, spin, size and speed. a note removes itself when
+    its flight ends, so there are only ever a handful in the DOM.
+  */
+  type Note = { id: number; dx: number; dy: number; tilt: number; dur: number; size: number; pair: boolean };
+  let notes: Note[] = $state([]);
+  let noteId = 0;
+  const rand = (min: number, max: number) => min + Math.random() * (max - min);
+
+  $effect(() => {
+    if (!liveTrack || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const spawn = () => {
+      // anywhere in the upper arc, from just below left to just below right
+      const angle = rand(-200, 20) * (Math.PI / 180);
+      const dist = rand(24, 50);
+      notes.push({
+        id: noteId++,
+        dx: Math.round(Math.cos(angle) * dist),
+        dy: Math.round(Math.sin(angle) * dist),
+        tilt: Math.round(rand(-40, 40)),
+        dur: +rand(1.5, 2.6).toFixed(2),
+        size: +rand(0.7, 1).toFixed(2),
+        pair: Math.random() < 0.4,
+      });
+      timer = setTimeout(spawn, rand(280, 900));
+    };
+    // first note on the next tick, so the effect doesn't track the notes array it writes to
+    timer = setTimeout(spawn, 0);
+    return () => {
+      clearTimeout(timer);
+      notes = [];
+    };
+  });
+
   onMount(() => {
     paint(valueEl, shape);
     if (!hasData) return;
     const delay = order * 0.08;
     const stopBounce = bounceIn({ value: valueEl, bar: barEl, marker: markerEl }, shape, delay);
-    const stopTick = grew && popEl ? tickUp(valueEl, (n) => (shown = n), popEl, value! - delta!, value!, delay + 0.6) : undefined;
+    const stopTick = grew && popEl
+      ? tickUp(valueEl, (n) => (shown = n), popEl, value! - delta!, () => target, delay + 0.6, () => (ticked = true))
+      : undefined;
 
     // a tap anywhere else, or escape, closes the card
     const onDoc = (e: Event) => {
-      // the live card stays put; only a highlight card closes on a tap elsewhere
-      if (open && !liveTrack && !(e.target as Element).closest(`[data-stat="${stat}"] .stat-row__track`)) open = false;
+      if (open && !(e.target as Element).closest(`[data-stat="${stat}"] .stat-row__track`)) open = false;
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && open) {
@@ -201,10 +253,10 @@
         no data yet
       {/if}
     </span>
-    {#if grew}
-      <span class="stat-row__pop" bind:this={popEl}>
-        +{delta!.toLocaleString('en-US')}<span class="sr-only"> since yesterday</span>
-      </span>
+    {#if hasData}
+      <!-- floats up and fades as the number counts; hidden until then -->
+      <span class="stat-row__pop" bind:this={popEl} aria-hidden="true"><svg class="stat-row__plus" viewBox="0 0 10 10"><path d="M5 1.5v7M1.5 5h7" /></svg>{popText.toLocaleString('en-US')}</span>
+      {#if gained > 0}<span class="sr-only">, up {gained.toLocaleString('en-US')} since yesterday</span>{/if}
     {/if}
   </div>
 
@@ -214,6 +266,7 @@
       <button
         type="button"
         class="stat-row__marker"
+        class:is-live={liveTrack !== null}
         style:left="{percent}%"
         bind:this={markerEl}
         aria-expanded={card ? open : undefined}
@@ -225,10 +278,21 @@
         onmouseleave={hoverClose}
       >
         <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d={icons[stat]} /></svg>
+        {#if liveTrack}
+          <!-- while a song plays: the dot thumps like a bass beat and notes fly out of it -->
+          <span class="stat-row__notes" aria-hidden="true">
+            {#each notes as n (n.id)}
+              <svg
+                viewBox="0 0 24 24"
+                style="--dx: {n.dx}px; --dy: {n.dy}px; --tilt: {n.tilt}deg; --dur: {n.dur}s; --size: {n.size}rem"
+                onanimationend={() => (notes = notes.filter((x) => x.id !== n.id))}
+              ><path d={n.pair ? icons.listened : single} /></svg>
+            {/each}
+          </span>
+        {/if}
       </button>
 
-      <!-- highlight cards float above the marker; the live card sits below the bar instead (see further down) -->
-      {#if card && open && !liveTrack}
+      {#if card && open}
         <div
           id={cardId}
           class="stat-row__card"
@@ -245,13 +309,4 @@
     {/if}
   </div>
 
-  <!--
-    while a song plays the listened card stays open, so it sits in the
-    page's flow under the bar instead of floating over the title above
-  -->
-  {#if card && open && liveTrack}
-    <div id={cardId} class="stat-row__card stat-row__card--live" style:--at="{percent}%" role="region" aria-label={card.kicker} aria-live="polite">
-      {@render cardBody(card)}
-    </div>
-  {/if}
 </li>

@@ -10,7 +10,7 @@
 import type { Collector } from '../../collectors';
 import { upsertSummary } from '../../collectors/summary';
 import { easternTime, monthKey, previousMonth, monthRange, type MonthKey } from '../../lib/months';
-import { getAppName, getWishlist, steamCredentials } from '../../lib/steam';
+import { getAppDetails, getWishlist, steamCredentials } from '../../lib/steam';
 import { NAME_LOOKUPS_PER_RUN, RUN_HOUR, RUN_MINUTE } from './knobs';
 import { summarizeWished, type WishlistRow } from './summarize';
 
@@ -54,17 +54,21 @@ export const wished: Collector = {
     }
     if (writes.length) await db.batch(writes);
 
-    // names for games that don't have one yet, a few per night
+    // name and banner for games that don't have them yet, newest first, a few per night
     const unnamed = await db
-      .prepare('SELECT appid, added_at FROM steam_wishlist WHERE name IS NULL ORDER BY added_at DESC LIMIT ?')
+      .prepare('SELECT appid, added_at FROM steam_wishlist WHERE name IS NULL OR image IS NULL ORDER BY added_at DESC LIMIT ?')
       .bind(NAME_LOOKUPS_PER_RUN)
       .all<{ appid: number; added_at: string }>();
-    const named = await Promise.all(unnamed.results.map(async (r) => ({ ...r, name: await getAppName(r.appid) })));
-    const nameWrites = named
-      .filter((r) => r.name)
+    const looked = await Promise.all(
+      unnamed.results.map(async (r) => ({ ...r, details: await getAppDetails(r.appid).catch(() => null) }))
+    );
+    const nameWrites = looked
+      .filter((r) => r.details)
       .map((r) => {
         touched.add(monthKey(new Date(r.added_at)));
-        return db.prepare('UPDATE steam_wishlist SET name = ? WHERE appid = ?').bind(r.name, r.appid);
+        return db
+          .prepare('UPDATE steam_wishlist SET name = ?, image = ? WHERE appid = ?')
+          .bind(r.details!.name, r.details!.image, r.appid);
       });
     if (nameWrites.length) await db.batch(nameWrites);
 
@@ -73,7 +77,7 @@ export const wished: Collector = {
       [...touched].map(async (month) => {
         const { start, end } = monthRange(month as MonthKey);
         const { results } = await db
-          .prepare('SELECT appid, name, added_at FROM steam_wishlist WHERE added_at >= ? AND added_at < ?')
+          .prepare('SELECT appid, name, image, added_at FROM steam_wishlist WHERE added_at >= ? AND added_at < ?')
           .bind(start.toISOString(), end.toISOString())
           .all<WishlistRow>();
         return upsertSummary(db, month, 'wished', summarizeWished(results, wishlistUrl));

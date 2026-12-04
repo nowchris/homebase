@@ -19,7 +19,8 @@ export interface Snapshot {
   minutes: number;
 }
 
-export function summarizePlayed(month: string, start: Snapshot[], end: Snapshot[]): Summary | null {
+// topAppid comes back too, so the collector can look up that one game's real banner
+export function summarizePlayed(month: string, start: Snapshot[], end: Snapshot[]): (Summary & { topAppid: number | null }) | null {
   if (!start.length || !end.length) return null;
 
   const before = new Map(start.map((s) => [s.appid, s.minutes]));
@@ -33,6 +34,7 @@ export function summarizePlayed(month: string, start: Snapshot[], end: Snapshot[
   const top = played[0];
 
   return {
+    topAppid: top?.appid ?? null,
     value: Math.round(minutes / 60),
     status: start[0].day === `${month}-01` ? 'ready' : 'approx',
     note: null,

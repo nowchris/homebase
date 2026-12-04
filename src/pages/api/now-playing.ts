@@ -22,6 +22,8 @@ import {
   type StatsfmCurrent,
   type StatsfmRecent,
 } from '../../lib/now-playing';
+import { monthRange } from '../../lib/months';
+import { currentSeason, seasonMonths } from '../../lib/seasons';
 
 export const prerender = false;
 
@@ -71,6 +73,18 @@ async function lookup(): Promise<NowPlaying> {
   return { status: 'unavailable' };
 }
 
+// songs streamed so far this season, straight from stats.fm, so the listened
+// row can tick up while someone's on the page (null if stats.fm doesn't answer)
+async function seasonStreams(): Promise<number | null> {
+  const start = monthRange(seasonMonths(currentSeason())[0]).start.getTime();
+  try {
+    const stats = await getJson<{ items: { count: number } }>(`${STATSFM}/stats?after=${start}&before=${Date.now()}`);
+    return stats.items.count;
+  } catch {
+    return null;
+  }
+}
+
 export const GET: APIRoute = async ({ request }) => {
   // the cache key is just the url, query strings stripped so ?t=123 can't bust it
   // a named cache, the same standard api browsers use for service workers
@@ -90,7 +104,8 @@ export const GET: APIRoute = async ({ request }) => {
   const cached = await cache.match(key);
   if (cached) return forBrowser(cached);
 
-  const body = await lookup();
+  const [now, streams] = await Promise.all([lookup(), seasonStreams()]);
+  const body = { ...now, seasonStreams: streams };
   const response = Response.json(body, {
     status: body.status === 'unavailable' ? 503 : 200,
     headers: { 'cache-control': `public, max-age=${TTL_SECONDS}` },

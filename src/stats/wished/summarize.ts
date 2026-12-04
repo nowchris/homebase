@@ -10,6 +10,7 @@ import { headerImage } from '../../lib/steam';
 export interface WishlistRow {
   appid: number;
   name: string | null;
+  image?: string | null;
   added_at: string;
 }
 
@@ -26,7 +27,7 @@ export function summarizeWished(adds: WishlistRow[], wishlistUrl: string | null 
           title: newest.name ?? 'A game on Steam',
           sub: `Added ${new Date(newest.added_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/New_York' })}`,
           meta: 'Steam wishlist',
-          image: headerImage(newest.appid),
+          image: newest.image ?? headerImage(newest.appid),
           url: wishlistUrl,
         }
       : null,

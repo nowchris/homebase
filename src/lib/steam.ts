@@ -41,15 +41,19 @@ export async function getWishlist(env: Env): Promise<WishlistItem[]> {
   return json.response.items ?? [];
 }
 
-// the store's name for a game; one request per game, so only call it for new ones
-export async function getAppName(appid: number): Promise<string | null> {
+// the store's name and banner art for a game; one request per game, so only
+// call it for games that need it. the banner url has to come from here:
+// newer games keep their art under a hashed path that can't be guessed.
+export async function getAppDetails(appid: number): Promise<{ name: string; image: string | null } | null> {
   const res = await fetch(`https://store.steampowered.com/api/appdetails?appids=${appid}&filters=basic`, {
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
+  const text = await res.text();
   if (!res.ok) return null;
-  const json = (await res.json()) as Record<string, { success: boolean; data?: { name: string } }>;
-  return json[appid]?.data?.name ?? null;
+  const json = JSON.parse(text) as Record<string, { success: boolean; data?: { name: string; header_image?: string } }>;
+  const data = json[appid]?.data;
+  return data ? { name: data.name, image: data.header_image ?? null } : null;
 }
 
-// steam's wide banner art for a game, the same url pattern the store uses
+// the old guessable banner url: still right for older games, a fallback only
 export const headerImage = (appid: number) => `https://cdn.cloudflare.steamstatic.com/steam/apps/${appid}/header.jpg`;

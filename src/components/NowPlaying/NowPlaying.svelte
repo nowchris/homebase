@@ -43,9 +43,12 @@
     try {
       // no-store: always ask the route, never a copy the browser kept
       const res = await fetch('/api/now-playing', { cache: 'no-store' });
-      now = (await res.json()) as NowPlaying;
-      // share it with the listened row, which opens its card while a song plays
-      live.now = now;
+      const body = (await res.json()) as NowPlaying & { seasonStreams?: number | null };
+      now = body;
+      // share it with the listened row: its marker pulses while a song plays,
+      // and its number ticks up as new songs land
+      live.now = body;
+      if (typeof body.seasonStreams === 'number') live.streams = body.seasonStreams;
     } catch {
       // keep whatever we showed last rather than flashing the card away
     }
