@@ -56,6 +56,8 @@ async function wordle(day: string): Promise<Row | null> {
     states: { game_data: { game: { status: string; currentRowIndex: number; hardMode: boolean } } }[];
   }>(`/svc/games/state/wordleV2/latests?puzzle_ids=${puzzle.id}`);
   if (!state?.user_id) throw new Error('nyt returned no user: the NYT-S cookie has probably expired');
+  // enough to tell which account the cookie belongs to without printing it
+  console.log(`wordle ${day} (puzzle ${puzzle.id}): account ending ${String(state.user_id).slice(-4)}, ${state.states.length} saved game(s)`);
   const game = state.states[0]?.game_data?.game;
   if (!game || game.status === 'IN_PROGRESS') return null; // not played, or not finished
   const won = game.status === 'WIN';
@@ -66,6 +68,7 @@ async function mini(day: string): Promise<Row | null> {
   const puzzle = await getJson<{ id: number }>(`/svc/crosswords/v6/puzzle/mini/${day}.json`);
   if (!puzzle) return null;
   const game = await getJson<{ calcs?: { solved?: boolean; secondsSpentSolving?: number } }>(`/svc/crosswords/v6/game/${puzzle.id}.json`);
+  console.log(`mini ${day} (puzzle ${puzzle.id}): ${game ? 'found a game' : 'no game'}`);
   if (!game?.calcs) return null; // not played
   return {
     day,
