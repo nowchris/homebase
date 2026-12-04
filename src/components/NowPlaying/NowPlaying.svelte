@@ -1,8 +1,9 @@
 <!--
   how i'd build this: ask /api/now-playing once on load, then again every
   30 seconds while the tab is visible (no point polling a background tab).
-  after 5 minutes it stops, so a tab left open all day goes quiet; coming
-  back to the tab asks once and starts a fresh 5 minutes.
+  after 5 minutes it stops, so a tab left open all day goes quiet. the card
+  dims and says so, and clicking it (or coming back to the tab) asks once
+  and starts a fresh 5 minutes.
   the answer decides the card: "listening now" with moving bars, "last
   played" with how long ago, or no card at all if nothing answered.
 
@@ -19,6 +20,8 @@
   const POLL_FOR_MS = 5 * 60_000;
 
   let now = $state<NowPlaying | null>(null);
+  let paused = $state(false);
+  let startedAt = Date.now();
 
   const shown = $derived(now && now.status !== 'unavailable' ? now : null);
   const kicker = $derived(
@@ -43,18 +46,21 @@
     }
   }
 
+  // ask right away and give polling a fresh 5 minutes
+  function resume() {
+    startedAt = Date.now();
+    paused = false;
+    refresh();
+  }
+
   onMount(() => {
-    let startedAt = Date.now();
     refresh();
     const timer = setInterval(() => {
-      if (document.visibilityState === 'visible' && Date.now() - startedAt < POLL_FOR_MS) refresh();
+      if (document.visibilityState !== 'visible' || paused) return;
+      if (Date.now() - startedAt >= POLL_FOR_MS) paused = true;
+      else refresh();
     }, POLL_MS);
-    // coming back to the tab asks right away and restarts the 5 minutes
-    const onVisible = () => {
-      if (document.visibilityState !== 'visible') return;
-      startedAt = Date.now();
-      refresh();
-    };
+    const onVisible = () => document.visibilityState === 'visible' && resume();
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       clearInterval(timer);
@@ -64,6 +70,9 @@
 </script>
 
 {#if shown}
+  <!-- the resume button sits over the card as a sibling, since a button
+       can't go inside the card's link -->
+  <div class="now-playing-wrap" data-paused={paused}>
   <svelte:element
     this={shown.track.url ? 'a' : 'div'}
     href={shown.track.url}
@@ -87,4 +96,10 @@
       <span class="now-playing__artist">{artists}</span>
     </span>
   </svelte:element>
+  {#if paused}
+    <button type="button" class="now-playing__resume" onclick={resume}>
+      <span class="now-playing__pill">Live data paused</span>
+    </button>
+  {/if}
+  </div>
 {/if}

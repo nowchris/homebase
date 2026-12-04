@@ -10,14 +10,14 @@
   display: inline-flex;
   align-items: center;
   gap: calc(var(--spacing) * 3.5);
-  width: min(22rem, 100%);
+  width: 100%;
   padding: calc(var(--spacing) * 3.5);
   background: var(--color-snow);
   color: var(--np-ink);
   border-radius: var(--radius-card);
   box-shadow: 0 18px 40px rgb(8 12 70 / 0.45);
   text-decoration: none;
-  transition: transform var(--dur-quick) var(--ease-soft);
+  transition: transform var(--dur-quick) var(--ease-soft), opacity var(--dur-base) var(--ease-soft);
 }
 
 a.now-playing:hover {
@@ -99,5 +99,56 @@ a.now-playing:focus-visible {
 
 @media (prefers-reduced-motion: reduce) {
   .now-playing__bars i { animation: none; transform: scaleY(0.7); }
+  .now-playing { transition: none; }
   a.now-playing:hover { transform: none; }
+}
+
+/*
+  paused: after 5 minutes of polling the card dims and a pill sits over it.
+  the button covers the whole card (transparent), so a click anywhere
+  resumes polling instead of following the card's link to spotify.
+*/
+.now-playing-wrap {
+  position: relative;
+  width: min(22rem, 100%);
+}
+
+.now-playing-wrap[data-paused='true'] .now-playing {
+  opacity: 0.45;
+}
+
+.now-playing__resume {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: transparent;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-stretch: 110%;
+  color: var(--color-snow);
+  cursor: pointer;
+}
+
+.now-playing__pill {
+  white-space: nowrap;
+  padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 3.5);
+  border-radius: var(--radius-pill);
+  background: var(--color-cobalt-deep);
+  box-shadow: 0 6px 18px rgb(8 12 70 / 0.4);
+}
+
+.now-playing__resume:hover .now-playing__pill {
+  white-space: nowrap;
+  background: var(--color-cobalt-raised);
+}
+
+.now-playing__resume:focus-visible {
+  outline: 2px solid var(--color-watched);
+  outline-offset: 3px;
 }
