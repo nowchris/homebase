@@ -36,7 +36,7 @@ const collectors: Collector[] = [listened, watched, played, solved, saved, wishe
   its schedule says. afterwards check sync_runs. a time in the past does
   nothing, so it's safe to leave set.
 */
-const RUN_ALL_AT = '2026-12-04T19:30Z';
+const RUN_ALL_AT = '2026-12-04T22:00Z';
 
 const isTestMinute = (now: Date) => now.toISOString().slice(0, 16) === RUN_ALL_AT.slice(0, 16);
 
