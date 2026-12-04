@@ -23,6 +23,8 @@
   let now = $state<NowPlaying | null>(null);
   let paused = $state(false);
   let startedAt = Date.now();
+  // the song that was playing on the last check, so we can tell when it ends
+  let lastPlaying: string | null = null;
 
   // while a song plays the listened row shows it, so this card only covers "last played"
   const shown = $derived(now && now.status === 'recent' ? now : null);
@@ -43,12 +45,17 @@
     try {
       // no-store: always ask the route, never a copy the browser kept
       const res = await fetch('/api/now-playing', { cache: 'no-store' });
-      const body = (await res.json()) as NowPlaying & { seasonStreams?: number | null };
+      const body = (await res.json()) as NowPlaying;
       now = body;
-      // share it with the listened row: its marker pulses while a song plays,
-      // and its number ticks up as new songs land
+      // share it with the listened row: its marker pulses while a song plays
       live.now = body;
-      if (typeof body.seasonStreams === 'number') live.streams = body.seasonStreams;
+
+      // a song that was playing last time and isn't now has ended (or been
+      // skipped): one more for the listened row. it's a nudge for whoever's
+      // watching, not a real count; the real number comes back on reload.
+      const playing = body.status === 'playing' ? body.track.url ?? `${body.track.name}·${body.track.artists[0]}` : null;
+      if (lastPlaying && lastPlaying !== playing) live.heard += 1;
+      lastPlaying = playing;
     } catch {
       // keep whatever we showed last rather than flashing the card away
     }

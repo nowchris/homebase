@@ -10,5 +10,5 @@
 */
 import type { NowPlaying } from './now-playing';
 
-// now: what's playing · streams: songs so far this season, live from stats.fm
-export const live = $state<{ now: NowPlaying | null; streams: number | null }>({ now: null, streams: null });
+// now: what's playing · heard: songs that finished while this page was open
+export const live = $state<{ now: NowPlaying | null; heard: number }>({ now: null, heard: 0 });

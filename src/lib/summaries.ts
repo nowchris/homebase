@@ -86,7 +86,14 @@ interface MonthRow {
 }
 
 // a season = its months added up. months a stat wasn't tracked simply aren't there.
-export async function getSeasonSummaries(db: D1Database, season: SeasonKey, today: string): Promise<Map<StatKey, SeasonSummary>> {
+// live: fresher totals for this season from elsewhere (listened, from stats.fm),
+// used when they're ahead of what the collectors have stored
+export async function getSeasonSummaries(
+  db: D1Database,
+  season: SeasonKey,
+  today: string,
+  live: Partial<Record<StatKey, number | null>> = {}
+): Promise<Map<StatKey, SeasonSummary>> {
   let rows: MonthRow[] = [];
   let before = new Map<StatKey, number>();
   try {
@@ -134,7 +141,9 @@ export async function getSeasonSummaries(db: D1Database, season: SeasonKey, toda
     });
   }
   for (const s of out.values()) {
-    const top = best.get(s.stat) ?? 0;
+    const fresh = live[s.stat];
+    if (typeof fresh === 'number' && fresh > s.value) s.value = fresh;
+    const top = Math.max(best.get(s.stat) ?? 0, s.value);
     s.percent = top > 0 ? Math.round((s.value / top) * 100) : 0;
     const was = before.get(s.stat);
     s.delta = was === undefined ? null : s.value - was;

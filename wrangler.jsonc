@@ -20,7 +20,10 @@
 			"binding": "DB",
 			"database_name": "homebase",
 			"database_id": "fdcd685d-ea1c-4fdd-9722-a2aa84bd9a1a",
-			"migrations_dir": "migrations"
+			"migrations_dir": "migrations",
+			// localhost reads the live database instead of an empty local copy.
+			// the dev server only reads; the collectors never run locally.
+			"remote": true
 		}
 	],
 	// keys live in the account's secrets store, never in the repo;

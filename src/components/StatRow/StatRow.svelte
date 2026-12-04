@@ -74,17 +74,18 @@
   const single = 'M10 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0z M10 18V4l7 3';
 
   /*
-    listened is the one stat that updates live: the now playing poll also
-    brings the season's stream count from stats.fm. when it's ahead of the
-    number on screen, count up to it and grow the pill. this only happens
-    while someone has the page open, because that's the only time it polls.
+    listened is the one stat that updates live: each time the now playing
+    poll sees a song end, it adds one to live.heard, and the number counts
+    up to match and the pill grows. it's for whoever's watching; a reload
+    shows the real total again. it only happens while someone has the page
+    open, because that's the only time it polls.
   */
   let target = value ?? 0;
   // the "since yesterday" count-up hasn't played yet; until it does, it carries live updates too
   let ticked = !(hasData && delta !== null && delta > 0);
   $effect(() => {
-    const total = live.streams;
-    if (stat !== 'listened' || !hasData || total === null || total <= target) return;
+    const total = (value ?? 0) + live.heard;
+    if (stat !== 'listened' || !hasData || total <= target) return;
     const added = total - target;
     gained += added;
     target = total;

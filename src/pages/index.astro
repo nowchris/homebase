@@ -1,7 +1,8 @@
 ---
 /*
   how i'd build this: the home page is this season, live. collectors
-  update their numbers every night, so the page renders on each request
+  update their numbers every night (listened is topped up from stats.fm
+  on render, see lib/listened-live.ts), so the page renders on each request
   (prerender = false) and adds up the season's months from D1. each row
   also gets its change since yesterday, which the row counts up and pops
   as "+N". a stat with nothing this season shows "no data yet", so no
@@ -19,13 +20,15 @@ import { stats } from '../stats';
 import { monthRange } from '../lib/months';
 import { currentSeason, seasonLabel, seasonMonths } from '../lib/seasons';
 import { getSeasonSummaries } from '../lib/summaries';
+import { listenedSoFar } from '../lib/listened-live';
 
 export const prerender = false;
 
 const now = new Date();
 const today = now.toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
 const season = currentSeason(now);
-const summaries = await getSeasonSummaries(env.DB, season, today);
+// listened is the one stat that's fresher than last night: its real count comes from stats.fm (cached 10 min)
+const summaries = await getSeasonSummaries(env.DB, season, today, { listened: await listenedSoFar(season) });
 
 // "day 34 of 120": how far into the season today is, counted in eastern days
 const months = seasonMonths(season);
