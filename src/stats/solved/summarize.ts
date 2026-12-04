@@ -31,6 +31,7 @@ export function summarizeSolved(puzzles: Puzzle[]): Summary {
           sub: new Date(`${best.day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
           meta: sameDay.length ? `Also solved ${sameDay.join(' and ')}` : 'Daily puzzle',
           image: null,
+          url: 'https://krillion.io',
         }
       : null,
   };

@@ -16,7 +16,8 @@ import NowPlaying from '../components/NowPlaying/NowPlaying.svelte';
 import WorkList from '../components/WorkList.astro';
 import { env } from 'cloudflare:workers';
 import { stats } from '../stats';
-import { currentSeason, seasonLabel } from '../lib/seasons';
+import { monthRange } from '../lib/months';
+import { currentSeason, seasonLabel, seasonMonths } from '../lib/seasons';
 import { getSeasonSummaries } from '../lib/summaries';
 
 export const prerender = false;
@@ -25,6 +26,15 @@ const now = new Date();
 const today = now.toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
 const season = currentSeason(now);
 const summaries = await getSeasonSummaries(env.DB, season, today);
+
+// "day 34 of 120": how far into the season today is, counted in eastern days
+const months = seasonMonths(season);
+const start = monthRange(months[0]).start;
+const end = monthRange(months[months.length - 1]).end;
+const DAY = 24 * 60 * 60 * 1000;
+const dayOf = Math.floor((now.getTime() - start.getTime()) / DAY) + 1;
+const daysIn = Math.round((end.getTime() - start.getTime()) / DAY);
+const name = seasonLabel(season);
 
 const rows = stats.map((s) => {
   const summary = summaries.get(s.key);
@@ -37,18 +47,23 @@ const rows = stats.map((s) => {
     note: summary?.note ?? '',
     status: summary?.status ?? ('empty' as const),
     delta: summary?.delta ?? null,
-    highlight: summary?.highlight ?? null,
+    highlight: summary?.highlight ? { ...summary.highlight, url: summary.highlight.url ?? s.link } : null,
   };
 });
 ---
 
 <Base>
   <section class="report">
-    <!-- above the title so it doesn't split "This winter, I / listened to" -->
     <div class="report__now" id="now">
       <NowPlaying client:load />
     </div>
-    <h1 class="report__title">This {seasonLabel(season)}, I</h1>
+    <header class="season">
+      <h1 class="season__title">
+        <span class="season__name">{name}</span>
+        <span class="season__sofar">so far</span>
+      </h1>
+      <p class="season__day">Day {dayOf} of {daysIn}</p>
+    </header>
     <StatList client:load rows={rows} />
   </section>
 
@@ -62,10 +77,38 @@ const rows = stats.map((s) => {
   .report__now {
     margin-top: 2.5rem;
   }
-  .report__title {
-    margin: 2.5rem 0 0.5rem;
-    font-size: clamp(1.75rem, 3vw, 2.625rem);
-    font-weight: 400;
-    line-height: 1.1;
+  /*
+    the season header: the season's name set wide and light in the
+    display face, so it reads as a title graphic, with "so far" and the
+    day count small beside and under it.
+  */
+  .season {
+    margin: 2.5rem 0 2rem;
+  }
+  .season__title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 0.75rem;
+    margin: 0;
+    font-weight: 300;
+  }
+  .season__name {
+    font-size: clamp(3.5rem, 11vw, 9rem);
+    line-height: 0.85;
+    font-stretch: 150%;
+    letter-spacing: -0.02em;
+    text-transform: capitalize;
+  }
+  .season__sofar {
+    font-size: var(--text-lead);
+    font-stretch: 110%;
+    color: var(--color-frost);
+  }
+  .season__day {
+    margin: 0.75rem 0 0;
+    font-size: 0.9375rem;
+    color: var(--color-mist);
+    font-variant-numeric: tabular-nums;
   }
 </style>

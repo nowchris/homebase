@@ -43,6 +43,7 @@ export function summarizePlayed(month: string, start: Snapshot[], end: Snapshot[
           sub: `${Math.max(1, Math.round(top.delta / 60))} of ${Math.max(1, Math.round(minutes / 60))} hours`,
           meta: played.length > 1 ? `${played.length} games this month` : 'Steam',
           image: headerImage(top.appid),
+          url: `https://store.steampowered.com/app/${top.appid}/`,
         }
       : null,
   };

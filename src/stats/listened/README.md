@@ -31,6 +31,7 @@ Find the field that holds the stream count. It should be around 701, the Novembe
 - title: the song
 - sub: the artists, joined with commas
 - meta: `` `${plays} plays` ``
+- url: the song's Spotify link (the track's `url`), so tapping the card opens it
 
 Return `highlight: null` when there's no top track.
 

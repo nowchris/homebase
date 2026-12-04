@@ -14,6 +14,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { NowPlaying } from '../../lib/now-playing';
+  import { live } from '../../lib/live.svelte';
   import './NowPlaying.css';
 
   const POLL_MS = 30_000;
@@ -23,7 +24,8 @@
   let paused = $state(false);
   let startedAt = Date.now();
 
-  const shown = $derived(now && now.status !== 'unavailable' ? now : null);
+  // while a song plays the listened row shows it, so this card only covers "last played"
+  const shown = $derived(now && now.status === 'recent' ? now : null);
   const kicker = $derived(
     shown?.status === 'playing' ? 'Listening now' : shown?.status === 'recent' ? `Last played ${ago(shown.endedAt)}` : ''
   );
@@ -42,6 +44,8 @@
       // no-store: always ask the route, never a copy the browser kept
       const res = await fetch('/api/now-playing', { cache: 'no-store' });
       now = (await res.json()) as NowPlaying;
+      // share it with the listened row, which opens its card while a song plays
+      live.now = now;
     } catch {
       // keep whatever we showed last rather than flashing the card away
     }

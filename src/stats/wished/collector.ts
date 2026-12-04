@@ -10,7 +10,7 @@
 import type { Collector } from '../../collectors';
 import { upsertSummary } from '../../collectors/summary';
 import { easternTime, monthKey, previousMonth, monthRange, type MonthKey } from '../../lib/months';
-import { getAppName, getWishlist } from '../../lib/steam';
+import { getAppName, getWishlist, steamCredentials } from '../../lib/steam';
 import { NAME_LOOKUPS_PER_RUN, RUN_HOUR, RUN_MINUTE } from './knobs';
 import { summarizeWished, type WishlistRow } from './summarize';
 
@@ -23,6 +23,8 @@ export const wished: Collector = {
   async run(env, now) {
     const db = env.DB;
     const items = await getWishlist(env);
+    const { steamid } = await steamCredentials(env);
+    const wishlistUrl = `https://store.steampowered.com/wishlist/profiles/${steamid}/`;
     const known = new Map(
       (await db.prepare('SELECT appid, name, added_at, removed_at FROM steam_wishlist').all<WishlistRow & { removed_at: string | null }>())
         .results.map((r) => [r.appid, r])
@@ -74,7 +76,7 @@ export const wished: Collector = {
           .prepare('SELECT appid, name, added_at FROM steam_wishlist WHERE added_at >= ? AND added_at < ?')
           .bind(start.toISOString(), end.toISOString())
           .all<WishlistRow>();
-        return upsertSummary(db, month, 'wished', summarizeWished(results));
+        return upsertSummary(db, month, 'wished', summarizeWished(results, wishlistUrl));
       })
     );
     await db.batch(summaries);

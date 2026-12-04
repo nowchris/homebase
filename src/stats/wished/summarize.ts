@@ -13,7 +13,8 @@ export interface WishlistRow {
   added_at: string;
 }
 
-export function summarizeWished(adds: WishlistRow[]): Summary {
+// wishlistUrl: my public wishlist, which the card links to
+export function summarizeWished(adds: WishlistRow[], wishlistUrl: string | null = null): Summary {
   const newest = [...adds].sort((a, b) => b.added_at.localeCompare(a.added_at))[0];
   return {
     value: adds.length,
@@ -26,6 +27,7 @@ export function summarizeWished(adds: WishlistRow[]): Summary {
           sub: `Added ${new Date(newest.added_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/New_York' })}`,
           meta: 'Steam wishlist',
           image: headerImage(newest.appid),
+          url: wishlistUrl,
         }
       : null,
   };

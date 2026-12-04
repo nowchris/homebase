@@ -18,6 +18,7 @@ export interface Highlight {
   sub: string;
   meta: string;
   image: string | null;
+  url?: string | null; // where the card's title links to
 }
 
 export interface StatSummary {

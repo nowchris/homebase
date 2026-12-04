@@ -50,6 +50,8 @@ export function summarizeWatched(watches: Watch[]): Summary {
           sub: stars(pick.rating),
           meta: reviewed ? firstLine(reviewed.review!) : pick.rewatch ? 'Rewatch' : 'First watch',
           image: pick.poster,
+          // the review (or diary entry) on letterboxd
+          url: pick.link,
         }
       : null,
   };
