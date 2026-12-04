@@ -1,28 +1,51 @@
 ---
 /*
-  how i'd build this: the home page turns the six stats into row props and
-  hands them to the list. until the collectors exist (phase 4) there's no
-  month to show, so every row renders its "no data yet" state. no
-  placeholder numbers ship. client:load hydrates the list so it can measure
-  and animate in the browser. now playing renders nothing on the server and
-  fills itself in from /api/now-playing once it loads.
+  how i'd build this: the home page shows last month, the snow report for
+  a month that's finished. it renders on each request (prerender = false)
+  so the month and numbers are always current; one D1 query fetches every
+  row. a stat with no summary yet shows its "no data yet" state, so no
+  placeholder numbers ever ship.
+
+  client:load hydrates the list so it can measure and animate in the
+  browser. now playing renders nothing on the server and fills itself in
+  from /api/now-playing once it loads.
 */
 import Base from '../layouts/Base.astro';
 import StatList from '../components/StatRow/StatList.svelte';
 import NowPlaying from '../components/NowPlaying/NowPlaying.svelte';
 import WorkList from '../components/WorkList.astro';
+import { env } from 'cloudflare:workers';
 import { stats } from '../stats';
+import { monthKey, monthRange, previousMonth } from '../lib/months';
+import { getMonthSummaries } from '../lib/summaries';
 
-const rows = stats.map((s) => ({ stat: s.key, label: s.label, unit: s.unit, status: 'empty' as const }));
+export const prerender = false;
+
+const month = previousMonth(monthKey(new Date()));
+const monthName = monthRange(month).start.toLocaleString('en-US', { month: 'long', timeZone: 'America/New_York' });
+const summaries = await getMonthSummaries(env.DB, month);
+
+const rows = stats.map((s) => {
+  const summary = summaries.get(s.key);
+  return {
+    stat: s.key,
+    label: s.label,
+    unit: s.unit,
+    value: summary?.value,
+    percent: summary?.percent ?? 0,
+    note: summary?.note ?? '',
+    status: summary?.status ?? ('empty' as const),
+  };
+});
 ---
 
 <Base>
   <section class="report">
-    <!-- above the title so it doesn't split "In December, I / listened to" -->
+    <!-- above the title so it doesn't split "In November, I / listened to" -->
     <div class="report__now" id="now">
       <NowPlaying client:load />
     </div>
-    <h1 class="report__title">In December, I</h1>
+    <h1 class="report__title">In {monthName}, I</h1>
     <StatList client:load rows={rows} />
   </section>
 

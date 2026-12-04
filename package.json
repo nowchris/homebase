@@ -10,7 +10,9 @@
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro",
-    "generate-types": "wrangler types"
+    "generate-types": "wrangler types",
+    "db:migrate": "wrangler d1 migrations apply homebase --remote",
+    "db:migrate:local": "wrangler d1 migrations apply homebase --local"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^14.4.10",

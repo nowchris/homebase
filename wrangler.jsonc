@@ -3,12 +3,24 @@
 	"compatibility_date": "2026-11-29",
 	"compatibility_flags": ["global_fetch_strictly_public"],
 	"name": "homebase",
-	"main": "@astrojs/cloudflare/entrypoints/server",
+	"main": "./src/worker.ts",
 	"assets": {
 		"directory": "./dist",
 		"binding": "ASSETS"
 	},
 	"observability": {
 		"enabled": true
-	}
+	},
+	// one trigger for every collector; src/collectors decides who's due
+	"triggers": {
+		"crons": ["* * * * *"]
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "homebase",
+			"database_id": "fdcd685d-ea1c-4fdd-9722-a2aa84bd9a1a",
+			"migrations_dir": "migrations"
+		}
+	]
 }

@@ -1,0 +1,45 @@
+/*
+  how i'd build this: cloudflare's free plan gives five cron triggers for
+  the whole account, so homebase uses one that fires every minute. each
+  collector says when it wants to run (`due`), and this file asks each one
+  on every tick and runs the ones that say yes, writing a line in
+  sync_runs either way so a broken collector shows up instead of going
+  quiet.
+
+  from scratch on a server you'd write a crontab line per job. this is the
+  same table of "what runs when", kept in code so it deploys with the site.
+
+  adding a collector: write src/stats/<stat>/collector.ts exporting a
+  `Collector`, then add it to the list below.
+*/
+import { listened } from '../stats/listened/collector';
+
+export interface Collector {
+  name: string;
+  due(now: Date): boolean;
+  // returns how many items it stored, for the logbook
+  run(env: Env, now: Date): Promise<number>;
+}
+
+const collectors: Collector[] = [listened];
+
+export async function runDue(env: Env, now: Date) {
+  for (const collector of collectors.filter((c) => c.due(now))) {
+    const started = new Date().toISOString();
+    const log = await env.DB.prepare('INSERT INTO sync_runs (collector, started_at) VALUES (?, ?) RETURNING id')
+      .bind(collector.name, started)
+      .first<{ id: number }>();
+
+    try {
+      const items = await collector.run(env, now);
+      await env.DB.prepare('UPDATE sync_runs SET finished_at = ?, ok = 1, items = ? WHERE id = ?')
+        .bind(new Date().toISOString(), items, log?.id)
+        .run();
+    } catch (error) {
+      // one failing collector shouldn't stop the others
+      await env.DB.prepare('UPDATE sync_runs SET finished_at = ?, error = ? WHERE id = ?')
+        .bind(new Date().toISOString(), String(error).slice(0, 500), log?.id)
+        .run();
+    }
+  }
+}
