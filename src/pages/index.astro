@@ -58,11 +58,8 @@ const rows = stats.map((s) => {
       <NowPlaying client:load />
     </div>
     <header class="season">
-      <h1 class="season__title">
-        <span class="season__name">{name}</span>
-        <span class="season__sofar">so far</span>
-      </h1>
       <p class="season__day">Day {dayOf} of {daysIn}</p>
+      <h1 class="season__title">my <span class="season__name">{name}</span> so far</h1>
     </header>
     <StatList client:load rows={rows} />
   </section>
@@ -78,37 +75,28 @@ const rows = stats.map((s) => {
     margin-top: 2.5rem;
   }
   /*
-    the season header: the season's name set wide and light in the
-    display face, so it reads as a title graphic, with "so far" and the
-    day count small beside and under it.
+    the season header: quiet on purpose, the stats are the loud part.
+    the day count sits small above the title, like a dateline.
   */
   .season {
-    margin: 2.5rem 0 2rem;
+    margin: 2.5rem 0 2.5rem;
   }
   .season__title {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0 0.75rem;
     margin: 0;
-    font-weight: 300;
+    font-size: clamp(1.5rem, 2.6vw, 2.25rem);
+    font-weight: 400;
+    line-height: 1.1;
+    color: var(--color-mist);
   }
   .season__name {
-    font-size: clamp(3.5rem, 11vw, 9rem);
-    line-height: 0.85;
-    font-stretch: 150%;
-    letter-spacing: -0.02em;
+    font-weight: 700;
+    color: var(--color-snow);
     text-transform: capitalize;
   }
-  .season__sofar {
-    font-size: var(--text-lead);
-    font-stretch: 110%;
-    color: var(--color-frost);
-  }
   .season__day {
-    margin: 0.75rem 0 0;
+    margin: 0 0 0.25rem;
     font-size: 0.9375rem;
-    color: var(--color-mist);
+    color: var(--color-frost);
     font-variant-numeric: tabular-nums;
   }
 </style>
