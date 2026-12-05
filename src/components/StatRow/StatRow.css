@@ -370,6 +370,14 @@
   cursor: pointer;
 }
 
+/* with a mouse the card opens on hover and closes when the pointer leaves
+   (or with escape), so the X only shows on touch, where opening was a tap */
+@media (hover: hover) and (pointer: fine) {
+  .stat-row__close {
+    display: none;
+  }
+}
+
 .stat-row__close svg {
   fill: none;
   stroke: currentColor;

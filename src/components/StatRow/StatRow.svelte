@@ -80,7 +80,9 @@
           title: liveGame.name,
           sub: liveGame.details ?? '',
           meta: playingFor,
-          image: liveGame.image,
+          // most games give discord no art; if it's the season's most played
+          // game, the highlight already has its steam header
+          image: liveGame.image ?? (highlight?.title.toLowerCase() === liveGame.name.toLowerCase() ? highlight.image : null),
           url: null,
         }
       : liveTrack
