@@ -194,6 +194,7 @@
 */
 .stat-row__card {
   --card-w: min(21.25rem, calc(100vw - 2.5rem));
+  --notch-at: 1.25rem; /* notch centre from the card's near edge; also how far it may hang past the bar */
   position: absolute;
   z-index: var(--z-pop);
   bottom: calc(var(--stat-marker-size) / 2 + 0.875rem);
@@ -204,15 +205,17 @@
 
 .stat-row__card[data-side='right'] {
   --origin: 0%;
-  left: clamp(0px, calc(var(--at) - 1.5rem), calc(100% - var(--card-w)));
+  left: clamp(calc(var(--notch-at) * -1), calc(var(--at) - var(--notch-at)), calc(100% - var(--card-w)));
 }
 
 .stat-row__card[data-side='left'] {
   --origin: 100%;
-  right: clamp(0px, calc(100% - var(--at) - 1.5rem), calc(100% - var(--card-w)));
+  right: clamp(calc(var(--notch-at) * -1), calc(100% - var(--at) - var(--notch-at)), calc(100% - var(--card-w)));
 }
 
-/* the notch, pointing at the marker */
+/* the notch, pointing at the marker. the card may hang past the end of the
+   bar by --notch-at (the page's side padding), so at 0% or 100% the notch
+   still sits right over the marker instead of beside it */
 .stat-row__card::after {
   content: '';
   position: absolute;
@@ -224,8 +227,8 @@
   transform: rotate(45deg);
 }
 
-.stat-row__card[data-side='right']::after { left: 1.1rem; }
-.stat-row__card[data-side='left']::after { right: 1.1rem; }
+.stat-row__card[data-side='right']::after { left: calc(var(--notch-at) - 7px); }
+.stat-row__card[data-side='left']::after { right: calc(var(--notch-at) - 7px); }
 
 .stat-row__card-body {
   position: relative;
@@ -411,6 +414,59 @@
   76%, 100% { transform: scale(1); }
 }
 
+/*
+  live game: instead of notes, an asteroids-style ship hops around the
+  played dot and fires at it (the timing lives in StatRow.svelte). the
+  orbit and each shot's lane are rotated boxes around the dot: rotating
+  the box moves the ship along the circle, and a shot flying "down" its
+  lane always heads straight for the dot.
+*/
+.stat-row__orbit,
+.stat-row__lane {
+  --orbit-gap: 1.125rem; /* how far outside the dot the ship flies */
+  position: absolute;
+  inset: calc(var(--orbit-gap) * -1);
+  pointer-events: none;
+  transform: rotate(var(--angle));
+}
+
+/* a quick dart with a soft stop, so it reads as thrust then brake */
+.stat-row__orbit {
+  transition: transform var(--hop) cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* nose pointed in, at the dot */
+.stat-row__marker .stat-row__ship {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 0.75rem;
+  height: 0.75rem;
+  transform: translate(-50%, -50%) rotate(180deg);
+  fill: none;
+  stroke: var(--color-snow);
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 3px rgb(15 22 119 / 0.7));
+}
+
+.stat-row__shot {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--color-snow);
+  animation: shot 0.16s linear forwards;
+}
+
+/* from the ship's nose to the rim; landing is the hit */
+@keyframes shot {
+  from { transform: translate(-50%, 0.4rem); }
+  to { transform: translate(-50%, calc(var(--orbit-gap) + 0.05rem)); }
+}
+
 .stat-row__notes {
   position: absolute;
   inset: 0;
@@ -447,6 +503,7 @@
   .stat-row__card { animation: none; }
   .stat-row__marker.is-live { animation: none; box-shadow: 0 0 0 2px var(--color-cobalt), 0 0 0 5px var(--stat-color); }
   .stat-row__marker.is-live::before { animation: none; }
+  .stat-row__orbit, .stat-row__lane { display: none; }
   .stat-row__notes { display: none; }
   .stat-row__bars i { animation: none; transform: scaleY(0.7); }
   .stat-row__marker { transition: none; }

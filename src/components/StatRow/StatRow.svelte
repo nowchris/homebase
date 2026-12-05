@@ -198,6 +198,57 @@
     };
   });
 
+  /*
+    the ship: hops to a new spot around the dot, stops, fires two to four
+    shots, then darts off again. every gap and distance is random, so it
+    never settles into a loop. each shot is its own element flying along
+    the angle it was fired from, so the ship can leave before it lands.
+    a landed shot kicks the rim (the dot's ::before) with the web
+    animations api, so every hit gets its own beat.
+  */
+  let ship = $state({ angle: 0, hop: 0 });
+  type Shot = { id: number; angle: number };
+  let shots: Shot[] = $state([]);
+  let shotId = 0;
+
+  function hit(id: number) {
+    shots = shots.filter((x) => x.id !== id);
+    markerEl?.animate(
+      [
+        { transform: 'scale(1)', borderWidth: '2px' },
+        { transform: 'scale(1.2)', borderWidth: '2.75px', offset: 0.15 },
+        { transform: 'scale(0.96)', borderWidth: '2px', offset: 0.4 },
+        { transform: 'scale(1.03)', offset: 0.65 },
+        { transform: 'scale(1)' },
+      ],
+      { duration: 380, pseudoElement: '::before' }
+    );
+  }
+
+  $effect(() => {
+    if (!liveGame || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const later = (ms: number, fn: () => void) => (timer = setTimeout(fn, ms));
+
+    const fire = (left: number) => {
+      shots.push({ id: shotId++, angle: ship.angle });
+      if (left > 1) later(rand(220, 420), () => fire(left - 1));
+      else later(rand(350, 900), move);
+    };
+    const move = () => {
+      // either way round, a short hop or most of the way
+      const turn = rand(45, 160) * (Math.random() < 0.5 ? -1 : 1);
+      const hop = Math.round(Math.abs(turn) * 2.6); // quick: ~120–420ms
+      ship = { angle: ship.angle + turn, hop };
+      later(hop + 80, () => fire(Math.floor(rand(2, 5))));
+    };
+    later(0, move);
+    return () => {
+      clearTimeout(timer);
+      shots = [];
+    };
+  });
+
   onMount(() => {
     paint(valueEl, shape);
     if (!hasData) return;
@@ -315,6 +366,17 @@
               ><path d={n.pair ? icons.listened : single} /></svg>
             {/each}
           </span>
+        {/if}
+        {#if liveGame}
+          <!-- while i'm in a game: a little asteroids ship hops around the dot and shoots it; each hit kicks the rim -->
+          <span class="stat-row__orbit" style="--angle: {ship.angle}deg; --hop: {ship.hop}ms" aria-hidden="true">
+            <svg class="stat-row__ship" viewBox="0 0 24 24"><path d="M12 3 20 21 12 16 4 21Z" /></svg>
+          </span>
+          {#each shots as shot (shot.id)}
+            <span class="stat-row__lane" style="--angle: {shot.angle}deg" aria-hidden="true">
+              <span class="stat-row__shot" onanimationend={() => hit(shot.id)}></span>
+            </span>
+          {/each}
         {/if}
       </button>
 
