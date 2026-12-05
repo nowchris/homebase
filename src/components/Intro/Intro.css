@@ -8,7 +8,7 @@
   margin: 3rem 0 0;
   max-width: 19em;
   font-size: var(--intro-size);
-  line-height: 1.3; /* room between lines for the handwritten note */
+  line-height: 1.16;
   font-weight: 500;
   font-stretch: 80%;
   color: var(--color-frost);
@@ -37,27 +37,71 @@ a.intro__fact:focus-visible {
 }
 
 /*
-  live: the word that's happening right now takes its color and kicks on
-  the beat, the same feel as the live markers. inline-block so it can
-  scale without nudging the words around it.
+  live: the word that's happening right now takes its color, and a tiny
+  sprite after it moves instead of the text: equalizer bars for a song, a
+  marching space invader for a game.
 */
 .intro__fact.is-live {
-  display: inline-block;
-  margin-inline: 0.06em; /* room to swell without touching its neighbours */
   color: var(--fact-color);
-  animation: fact-beat 1.1s linear infinite;
 }
 
-.intro__fact[data-kind='played'].is-live {
-  animation-duration: 0.9s;
+/* "1 hour and 12 minutes" stays on one line */
+.intro__tail {
+  white-space: nowrap;
 }
 
-@keyframes fact-beat {
-  0% { transform: scale(1); text-decoration-thickness: 0.07em; }
-  6% { transform: scale(1.05); text-decoration-thickness: 0.14em; }
-  16% { transform: scale(0.985); text-decoration-thickness: 0.07em; }
-  28% { transform: scale(1.012); }
-  40%, 100% { transform: scale(1); }
+.intro__sprite {
+  display: inline-block;
+  height: 0.72em;
+  margin-left: 0.16em;
+  vertical-align: baseline;
+  cursor: help;
+}
+
+.intro__eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 0.06em;
+  width: 0.62em;
+}
+
+.intro__eq i {
+  flex: 1;
+  height: 100%;
+  border-radius: 0.04em;
+  background: var(--color-listened);
+  transform-origin: 50% 100%;
+  animation: eq 0.9s ease-in-out infinite alternate;
+}
+
+.intro__eq i:nth-child(2) { animation-duration: 0.6s; animation-delay: -0.3s; }
+.intro__eq i:nth-child(3) { animation-duration: 0.75s; animation-delay: -0.5s; }
+.intro__eq i:nth-child(4) { animation-duration: 0.5s; animation-delay: -0.1s; }
+
+@keyframes eq {
+  from { transform: scaleY(0.25); }
+  to { transform: scaleY(1); }
+}
+
+/* two frames swapped in steps, like the arcade sprite, with a small hop */
+.intro__invader {
+  width: calc(0.72em * 11 / 8);
+  fill: var(--color-played);
+  shape-rendering: crispEdges;
+  animation: invader-hop 1.2s steps(1) infinite;
+}
+
+.intro__invader-b { opacity: 0; }
+.intro__invader-a { animation: frame-a 0.6s steps(1) infinite; }
+.intro__invader-b { animation: frame-b 0.6s steps(1) infinite; }
+
+@keyframes frame-a { 0% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes frame-b { 0% { opacity: 0; } 50% { opacity: 1; } }
+@keyframes invader-hop {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(0.06em, 0); }
+  50% { transform: translate(0.12em, 0); }
+  75% { transform: translate(0.06em, 0); }
 }
 
 .intro__stars {
@@ -66,72 +110,10 @@ a.intro__fact:focus-visible {
   letter-spacing: -0.04em;
 }
 
-/*
-  the cheeky footnote: a handwritten asterisk on the line, and "according
-  to Discord" scrawled into the gap above it with an arrow down to it.
-  absolutely placed, so it never moves the sentence. the duration and the
-  asterisk never wrap apart.
-*/
-.intro__tail {
-  white-space: nowrap;
-}
-
-.intro__mark {
-  position: relative;
-}
-
-.intro__star {
-  display: inline-block;
-  font-family: var(--font-hand);
-  font-weight: 700;
-  font-size: 1.3em;
-  line-height: 0;
-  color: var(--color-scribble);
-  transform: translate(0.04em, -0.08em) rotate(12deg);
-}
-
-.intro__note {
-  position: absolute;
-  top: 0;
-  right: -0.15em;
-  display: flex;
-  align-items: flex-end;
-  gap: 0.1em;
-  font-family: var(--font-hand);
-  font-weight: 600;
-  font-stretch: 100%;
-  font-size: 0.5em;
-  line-height: 1;
-  white-space: nowrap;
-  color: var(--color-scribble);
-  text-shadow: 0 0 6px var(--color-cobalt), 0 0 2px var(--color-cobalt);
-  /* lift it clear of the line it belongs to, into the gap above */
-  transform: translateY(-95%) rotate(-5deg);
-  transform-origin: 100% 100%;
-  pointer-events: none;
-}
-
-.intro__arrow {
-  width: 1.6em;
-  height: 1em;
-  flex: none;
-  transform: translateY(0.35em);
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .intro__fact.is-live { animation: none; }
+  .intro__eq i,
+  .intro__invader,
+  .intro__invader-a,
+  .intro__invader-b { animation: none; }
+  .intro__eq i { transform: scaleY(0.7); }
 }

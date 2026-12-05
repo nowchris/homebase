@@ -59,7 +59,21 @@
     <a class="intro__fact" class:is-live={isLive} data-kind={kind} {href} target="_blank" rel="noopener">{text}</a>
   {:else}
     <span class="intro__fact" class:is-live={isLive} data-kind={kind}>{text}</span>
-  {/if}
+  {/if}{#if isLive && kind === 'listened'}{@render equalizer()}{:else if isLive && kind === 'played'}{@render invader()}{/if}
+{/snippet}
+
+<!-- live sprites: a tiny equalizer after the song that's playing, and a
+     space invader marching after the game i'm in (discord is the source,
+     so it says so on hover) -->
+{#snippet equalizer()}
+  <span class="intro__sprite intro__eq" title="Playing now, via stats.fm" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+{/snippet}
+
+{#snippet invader()}
+  <svg class="intro__sprite intro__invader" viewBox="0 0 11 8" aria-hidden="true"
+    ><title>Playing now, according to Discord</title
+    ><path class="intro__invader-a" d="M2 0h1v1h-1zM8 0h1v1h-1zM3 1h1v1h-1zM7 1h1v1h-1zM2 2h7v1h-7zM1 3h2v1h-2zM4 3h3v1h-3zM8 3h2v1h-2zM0 4h11v1h-11zM0 5h1v1h-1zM2 5h7v1h-7zM10 5h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM3 7h2v1h-2zM6 7h2v1h-2z" /><path class="intro__invader-b" d="M2 0h1v1h-1zM8 0h1v1h-1zM0 1h1v1h-1zM3 1h1v1h-1zM7 1h1v1h-1zM10 1h1v1h-1zM0 2h1v1h-1zM2 2h7v1h-7zM10 2h1v1h-1zM0 3h3v1h-3zM4 3h3v1h-3zM8 3h3v1h-3zM0 4h11v1h-11zM1 5h9v1h-9zM2 6h1v1h-1zM8 6h1v1h-1zM1 7h1v1h-1zM9 7h1v1h-1z" /></svg
+  >
 {/snippet}
 
 {#snippet music()}
@@ -72,13 +86,7 @@
 
 <p class="intro" aria-live="polite">
   {#if game}
-    You caught me while I’m gaming! I’m currently playing {@render fact(game.name, null, 'played', true)}{#if playingFor}{' '}for{' '}{/if}<span class="intro__tail"
-      >{playingFor}<span class="intro__mark"
-        ><span class="intro__star" aria-hidden="true">*</span><span class="intro__note"
-          ><span class="visually-hidden">(</span>according to Discord<span class="visually-hidden">)</span
-          ><svg class="intro__arrow" viewBox="0 0 40 24" aria-hidden="true"><path d="M4 20c8 1 20-2 28-14m0 0-1 7m1-7-7 1" /></svg
-        ></span></span
-      ></span>{#if song}{' '}and {@render music()}{/if}.
+    You caught me while I’m gaming! I’m currently playing {@render fact(game.name, null, 'played', true)}{#if playingFor}{' '}for <span class="intro__tail">{playingFor}</span>{/if}{#if song}{' '}and {@render music()}{/if}.
   {:else if seen && song}
     I was last seen playing {@render fact(seen.name, seen.url, 'played')} and {#if listening}I’m {/if}{@render music()}{#if listening}{' '}right now{/if}.
   {:else if seen}
