@@ -10,5 +10,13 @@
 */
 import type { NowPlaying } from './now-playing';
 
-// now: what's playing · heard: songs that finished while this page was open
-export const live = $state<{ now: NowPlaying | null; heard: number }>({ now: null, heard: 0 });
+// the game i'm in right now, from discord via lanyard (see lib/presence)
+export interface Game {
+  name: string;
+  details: string | null;   // e.g. "Teamfight Tactics · In Game"
+  startedAt: number | null; // ms since epoch, from discord
+  image: string | null;
+}
+
+// now: what's playing · heard: songs that finished while this page was open · game: what i'm playing
+export const live = $state<{ now: NowPlaying | null; heard: number; game: Game | null }>({ now: null, heard: 0, game: null });

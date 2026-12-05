@@ -57,8 +57,33 @@
 
   // the listened row's card shows what's playing right now, when something is
   const liveTrack = $derived(stat === 'listened' && live.now?.status === 'playing' ? live.now.track : null);
+  // and the played row's card shows the game i'm in, when i'm in one
+  const liveGame = $derived(stat === 'played' ? live.game : null);
+  // minutes played so far, refreshed every 30 seconds while a game is on
+  let clock = $state(Date.now());
+  $effect(() => {
+    if (!liveGame) return;
+    const t = setInterval(() => (clock = Date.now()), 30_000);
+    return () => clearInterval(t);
+  });
+  const playingFor = $derived.by(() => {
+    if (!liveGame?.startedAt) return '';
+    const minutes = Math.max(1, Math.round((clock - liveGame.startedAt) / 60_000));
+    return minutes < 60 ? `for ${minutes} min` : `for ${Math.floor(minutes / 60)} hr ${minutes % 60} min`;
+  });
+  const isLive = $derived(liveTrack !== null || liveGame !== null);
+
   const card = $derived<Highlight | null>(
-    liveTrack
+    liveGame
+      ? {
+          kicker: 'Playing now',
+          title: liveGame.name,
+          sub: liveGame.details ?? '',
+          meta: playingFor,
+          image: liveGame.image,
+          url: null,
+        }
+      : liveTrack
       ? {
           kicker: 'Listening now',
           title: liveTrack.name,
@@ -69,7 +94,7 @@
         }
       : highlight
   );
-  const showMarker = $derived(hasData || liveTrack !== null);
+  const showMarker = $derived(hasData || isLive);
   // a single eighth note, for the notes that fly out of the live dot (the listened icon is a pair)
   const single = 'M10 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0z M10 18V4l7 3';
 
@@ -226,7 +251,7 @@
       {:else}
         <span class="stat-row__card-title">{c.title}</span>
       {/if}
-      <span class="stat-row__card-sub"><strong>{c.sub}</strong>{c.meta ? `, ${c.meta}` : ''}</span>
+      <span class="stat-row__card-sub">{#if c.sub}<strong>{c.sub}</strong>{/if}{c.sub && c.meta ? ', ' : ''}{c.meta}</span>
     </span>
     <button type="button" class="stat-row__close" aria-label="Close" onclick={close}>
       <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><path d="M2 2l8 8M10 2l-8 8" /></svg>
@@ -267,7 +292,7 @@
       <button
         type="button"
         class="stat-row__marker"
-        class:is-live={liveTrack !== null}
+        class:is-live={isLive}
         style:left="{percent}%"
         bind:this={markerEl}
         aria-expanded={card ? open : undefined}

@@ -8,6 +8,7 @@
   import { onMount, type ComponentProps } from 'svelte';
   import { ScrollTrigger } from 'gsap/ScrollTrigger';
   import { fitValues } from '../../lib/motion/fit';
+  import { watchPresence } from '../../lib/presence/socket';
   import StatRow from './StatRow.svelte';
 
   let { rows }: { rows: ComponentProps<typeof StatRow>[] } = $props();
@@ -23,7 +24,12 @@
     document.fonts.ready.then(refit);
     const ro = new ResizeObserver(refit);
     ro.observe(listEl);
-    return () => ro.disconnect();
+    // the played row's live marker: lanyard pushes what i'm playing
+    const stopPresence = watchPresence();
+    return () => {
+      ro.disconnect();
+      stopPresence();
+    };
   });
 </script>
 
