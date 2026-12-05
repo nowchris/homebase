@@ -14,7 +14,7 @@
   innerHTML, re-run whenever the poll or the socket brings something new.
 -->
 <script lang="ts">
-  import type { NowPlaying } from '../../lib/now-playing';
+  import type { NowPlaying, Track } from '../../lib/now-playing';
   import type { LastSeen } from '../../lib/last-played';
   import type { NextVideo, RatedFilm } from '../../lib/intro';
   import { live } from '../../lib/live.svelte';
@@ -31,8 +31,17 @@
   const KEEP_WHOLE = 30;
 
   const now = $derived(live.now ?? initialNow);
-  const song = $derived(now && now.status !== 'unavailable' ? now : null);
-  const listening = $derived(song?.status === 'playing');
+  const listening = $derived(now?.status === 'playing');
+
+  // when nothing's playing, "just listened to" names one of my last five
+  // songs, picked once per visit so it doesn't hop around on every poll
+  let picked = $state<{ track: Track } | null>(null);
+  $effect(() => {
+    const pool = now?.status === 'recent' ? now.pool : undefined;
+    if (!picked && pool?.length) picked = pool[Math.floor(Math.random() * pool.length)];
+  });
+  const current = $derived(now && now.status !== 'unavailable' ? now : null);
+  const song = $derived(listening ? current : (picked ?? current));
   const artist = $derived(song ? song.track.artists[0] : '');
   const game = $derived(live.game);
   const seen = $derived(live.ended ?? lastSeen);

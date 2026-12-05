@@ -19,7 +19,8 @@ export interface Track {
 
 export type NowPlaying =
   | { status: 'playing'; track: Track; source: 'statsfm' | 'lanyard' }
-  | { status: 'recent'; track: Track; endedAt: string; source: 'statsfm' }
+  // pool: the last few songs, so the intro can mention one at random
+  | { status: 'recent'; track: Track; endedAt: string; source: 'statsfm'; pool?: { track: Track; endedAt: string }[] }
   | { status: 'unavailable' };
 
 /* stats.fm: only the fields we read */

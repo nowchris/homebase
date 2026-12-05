@@ -18,6 +18,8 @@ import {
 const STATSFM = 'https://api.stats.fm/api/v1/users/chrisnow/streams';
 const LANYARD = 'https://api.lanyard.rest/v1/users/364436773486723072';
 const TTL_SECONDS = 60;
+// how many recent songs the intro can choose from
+const RECENT_POOL = 5;
 
 // a slow upstream shouldn't hold the page hostage
 async function getJson<T>(url: string): Promise<T> {
@@ -53,7 +55,8 @@ async function lookup(): Promise<NowPlaying> {
   try {
     const { items } = await getJson<StatsfmRecent>(`${STATSFM}/recent`);
     const last = items[0];
-    if (last) return { status: 'recent', track: fromStatsfm(last.track), endedAt: last.endTime, source: 'statsfm' };
+    const pool = items.slice(0, RECENT_POOL).map((i) => ({ track: fromStatsfm(i.track), endedAt: i.endTime }));
+    if (last) return { status: 'recent', track: fromStatsfm(last.track), endedAt: last.endTime, source: 'statsfm', pool };
   } catch {
     // nothing left to try
   }
