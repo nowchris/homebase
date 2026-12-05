@@ -29,8 +29,6 @@
   let { initialNow, lastSeen, film, video }: Props = $props();
 
   const KEEP_WHOLE = 30;
-  // a five-point star; the half star is the same path in a viewBox cut to its left half
-  const STAR = 'M12 1.5l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.6l-6.4 3.5 1.4-7.1-5.3-5 7.2-.9z';
 
   const now = $derived(live.now ?? initialNow);
   const song = $derived(now && now.status !== 'unavailable' ? now : null);
@@ -108,9 +106,10 @@
   {#if film || video}
     {#if film}I recently rated {@render fact(film.title, film.link, 'watched')}
       <span class="intro__stars" role="img" aria-label="{film.rating} out of 5 stars"
-        >{#each Array(Math.floor(film.rating)) as _}<svg viewBox="0 0 24 24" aria-hidden="true"><path d={STAR} /></svg
-        >{/each}{#if film.rating % 1}<svg class="intro__half" viewBox="0 0 12 24" aria-hidden="true"><path d={STAR} /></svg
-        >{/if}</span
+        ><span aria-hidden="true">{'★'.repeat(Math.floor(film.rating))}</span>{#if film.rating % 1}<span
+            class="intro__half"
+            aria-hidden="true">★</span
+          >{/if}</span
       >{/if}{#if film && video}{' '}and{/if}{#if video}{film ? ' ' : 'I '}plan to watch a video from {@render fact(video.channel, video.link, 'saved')} next{/if}.
   {/if}
 </p>

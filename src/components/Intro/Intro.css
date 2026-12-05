@@ -174,22 +174,19 @@ a.intro__fact:focus-visible {
 }
 
 .intro__stars {
-  display: inline-flex;
-  gap: 0.03em;
-  margin-right: 0.12em;
-  vertical-align: -0.06em;
+  color: var(--color-watched);
+  font-stretch: 100%;
+  letter-spacing: -0.04em;
   white-space: nowrap;
 }
 
-/* drawn stars, so a half rating gets a real half star, letterboxd style */
-.intro__stars svg {
-  width: 0.8em;
-  height: 0.8em;
-  fill: var(--color-watched);
-}
-
-.intro__stars .intro__half {
-  width: 0.4em;
+/* the font's own rounded star, cut to its left half for a half rating */
+.intro__half {
+  display: inline-block;
+  width: 0.52em;
+  overflow: hidden;
+  vertical-align: bottom;
+  letter-spacing: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
