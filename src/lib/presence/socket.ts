@@ -17,7 +17,7 @@
   reconnect. no library.
 */
 import { live, type Game } from '../live.svelte';
-import { DISCORD_USER_ID, IGNORE, RETRY_FIRST_MS, RETRY_MAX_MS, SOCKET_URL } from './knobs';
+import { DISCORD_USER_ID, IGNORE, INSIDE, RETRY_FIRST_MS, RETRY_MAX_MS, SOCKET_URL } from './knobs';
 
 // the slice of a discord activity this uses: https://discord.com/developers/docs/topics/gateway-events#activity-object
 interface Activity {
@@ -39,13 +39,19 @@ function art(a: Activity): string | null {
   return null;
 }
 
-function gameFrom(activities: Activity[] = []): Game | null {
+// exported so it can be tested on its own
+export function gameFrom(activities: Activity[] = []): Game | null {
   const a = activities.find((x) => x.type === 0 && !IGNORE.includes(x.name));
   if (!a) return null;
+
+  // tft shows up as "League of Legends" with "Teamfight Tactics" in the
+  // details line: show the real game, and drop it from the details
+  const inside = INSIDE.find((g) => a.name === g.client && a.details?.includes(g.game));
+  const details = inside ? a.details?.replace(inside.game, '').replace(/^[\s:·(-]+|[\s)]+$/g, '') : a.details;
+
   return {
-    name: a.name,
-    // tft shows up inside league: the details line is where it says so
-    details: [a.details, a.state].filter(Boolean).join(' · ') || null,
+    name: inside?.game ?? a.name,
+    details: [details, a.state].filter(Boolean).join(' · ') || null,
     startedAt: a.timestamps?.start ?? null,
     image: art(a),
   };

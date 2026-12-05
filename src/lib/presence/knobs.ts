@@ -14,3 +14,8 @@ export const RETRY_MAX_MS = 60_000;
 
 // apps discord reports as "playing" that aren't games
 export const IGNORE = ['Visual Studio Code', 'Spotify', 'Crunchyroll'];
+
+// games that run inside another game's client: discord reports the client's
+// name and puts the real game in the details line, so the card swaps them.
+// { client, game }: when the details mention `game`, show `game` as the title.
+export const INSIDE = [{ client: 'League of Legends', game: 'Teamfight Tactics' }];
