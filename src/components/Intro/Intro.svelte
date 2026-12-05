@@ -76,11 +76,11 @@
 {/snippet}
 
 {#snippet invader()}
-  <span class="intro__live" tabindex="0" role="img" aria-label="{playingFor ? `Playing for ${playingFor}` : 'Playing now'}, according to Discord"
+  <span class="intro__live" tabindex="0" role="img" aria-label="I’m literally playing right now{playingFor ? `, for ${playingFor}` : ''}, according to Discord"
     ><svg class="intro__sprite intro__invader" viewBox="0 0 11 8" aria-hidden="true"
       ><path class="intro__invader-a" d="M2 0h1v1h-1zM8 0h1v1h-1zM3 1h1v1h-1zM7 1h1v1h-1zM2 2h7v1h-7zM1 3h2v1h-2zM4 3h3v1h-3zM8 3h2v1h-2zM0 4h11v1h-11zM0 5h1v1h-1zM2 5h7v1h-7zM10 5h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM3 7h2v1h-2zM6 7h2v1h-2z" /><path class="intro__invader-b" d="M2 0h1v1h-1zM8 0h1v1h-1zM0 1h1v1h-1zM3 1h1v1h-1zM7 1h1v1h-1zM10 1h1v1h-1zM0 2h1v1h-1zM2 2h7v1h-7zM10 2h1v1h-1zM0 3h3v1h-3zM4 3h3v1h-3zM8 3h3v1h-3zM0 4h11v1h-11zM1 5h9v1h-9zM2 6h1v1h-1zM8 6h1v1h-1zM1 7h1v1h-1zM9 7h1v1h-1z" /></svg
     ><span class="intro__pill" aria-hidden="true"
-      ><strong>{playingFor ? `Playing for ${playingFor}` : 'Playing now'}</strong>according to Discord</span
+      ><strong>I’m literally playing right now</strong>{playingFor ? `for ${playingFor}, ` : ''}according to Discord</span
     ></span
   >
 {/snippet}
@@ -95,7 +95,7 @@
 
 <p class="intro" aria-live="polite">
   {#if game}
-    You caught me while I’m gaming! I’m currently playing {@render fact(game.name, null, 'played', true)}{#if song}{' '}and {@render music()}{/if}.
+    I’m currently playing {@render fact(game.name, null, 'played', true)}{#if song}{' '}and {@render music()}{/if}.
   {:else if seen && song}
     I was last seen playing {@render fact(seen.name, seen.url, 'played')} and {#if listening}I’m {/if}{@render music()}{#if listening}{' '}right now{/if}.
   {:else if seen}
