@@ -38,6 +38,3 @@ export async function nextVideo(db: D1Database): Promise<NextVideo | null> {
     return null;
   }
 }
-
-// 4.5 → "★★★★½", the way letterboxd writes it
-export const stars = (rating: number) => '★'.repeat(Math.floor(rating)) + (rating % 1 ? '½' : '');

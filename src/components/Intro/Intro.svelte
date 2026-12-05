@@ -17,7 +17,6 @@
   import type { NowPlaying } from '../../lib/now-playing';
   import type { LastSeen } from '../../lib/last-played';
   import type { NextVideo, RatedFilm } from '../../lib/intro';
-  import { stars } from '../../lib/intro';
   import { live } from '../../lib/live.svelte';
   import './Intro.css';
 
@@ -29,6 +28,10 @@
   }
   let { initialNow, lastSeen, film, video }: Props = $props();
 
+  const KEEP_WHOLE = 30;
+  // a five-point star; the half star is the same path in a viewBox cut to its left half
+  const STAR = 'M12 1.5l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.6l-6.4 3.5 1.4-7.1-5.3-5 7.2-.9z';
+
   const now = $derived(live.now ?? initialNow);
   const song = $derived(now && now.status !== 'unavailable' ? now : null);
   const listening = $derived(song?.status === 'playing');
@@ -36,7 +39,7 @@
   const game = $derived(live.game);
   const seen = $derived(live.ended ?? lastSeen);
 
-  // "for 47 minutes", "for 1 hour and 12 minutes", ticking every 30 seconds
+  // "47 min", "1 hr 12 min", ticking every 30 seconds (shown in the invader's pill)
   let clock = $state(Date.now());
   $effect(() => {
     if (!game?.startedAt) return;
@@ -49,30 +52,38 @@
     const minutes = Math.max(1, Math.round((clock - game.startedAt) / 60_000));
     const h = Math.floor(minutes / 60);
     const m = minutes % 60;
-    if (!h) return plural(m, 'minute');
-    return m ? `${plural(h, 'hour')} and ${plural(m, 'minute')}` : plural(h, 'hour');
+    if (!h) return `${m} min`;
+    return m ? `${h} hr ${m} min` : plural(h, 'hour');
   });
 </script>
 
+<!-- a fact and its live sprite never wrap apart, and on wider screens a
+     name up to KEEP_WHOLE characters never breaks across lines. longer ones
+     (and anything on a phone) wrap like normal words, or they'd run off -->
 {#snippet fact(text: string, href: string | null | undefined, kind: string, isLive = false)}
-  {#if href}
-    <a class="intro__fact" class:is-live={isLive} data-kind={kind} {href} target="_blank" rel="noopener">{text}</a>
-  {:else}
-    <span class="intro__fact" class:is-live={isLive} data-kind={kind}>{text}</span>
-  {/if}{#if isLive && kind === 'listened'}{@render equalizer()}{:else if isLive && kind === 'played'}{@render invader()}{/if}
+  <span class="intro__group" class:is-long={text.length > KEEP_WHOLE}>{#if href}<a class="intro__fact" class:is-live={isLive} data-kind={kind} {href} target="_blank" rel="noopener">{text}</a
+    >{:else}<span class="intro__fact" class:is-live={isLive} data-kind={kind}>{text}</span
+    >{/if}{#if isLive && kind === 'listened'}{@render equalizer()}{:else if isLive && kind === 'played'}{@render invader()}{/if}</span
+  >
 {/snippet}
 
 <!-- live sprites: a tiny equalizer after the song that's playing, and a
-     space invader marching after the game i'm in (discord is the source,
-     so it says so on hover) -->
+     space invader marching after the game i'm in. each opens a small pill
+     on hover, or on focus/tap (tabindex makes it reachable on a phone) -->
 {#snippet equalizer()}
-  <span class="intro__sprite intro__eq" title="Playing now, via stats.fm" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+  <span class="intro__live" tabindex="0" role="img" aria-label="Listening right now, via stats.fm"
+    ><span class="intro__sprite intro__eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span
+    ><span class="intro__pill" aria-hidden="true"><strong>Listening right now</strong>via stats.fm</span
+  ></span>
 {/snippet}
 
 {#snippet invader()}
-  <svg class="intro__sprite intro__invader" viewBox="0 0 11 8" aria-hidden="true"
-    ><title>Playing now, according to Discord</title
-    ><path class="intro__invader-a" d="M2 0h1v1h-1zM8 0h1v1h-1zM3 1h1v1h-1zM7 1h1v1h-1zM2 2h7v1h-7zM1 3h2v1h-2zM4 3h3v1h-3zM8 3h2v1h-2zM0 4h11v1h-11zM0 5h1v1h-1zM2 5h7v1h-7zM10 5h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM3 7h2v1h-2zM6 7h2v1h-2z" /><path class="intro__invader-b" d="M2 0h1v1h-1zM8 0h1v1h-1zM0 1h1v1h-1zM3 1h1v1h-1zM7 1h1v1h-1zM10 1h1v1h-1zM0 2h1v1h-1zM2 2h7v1h-7zM10 2h1v1h-1zM0 3h3v1h-3zM4 3h3v1h-3zM8 3h3v1h-3zM0 4h11v1h-11zM1 5h9v1h-9zM2 6h1v1h-1zM8 6h1v1h-1zM1 7h1v1h-1zM9 7h1v1h-1z" /></svg
+  <span class="intro__live" tabindex="0" role="img" aria-label="{playingFor ? `Playing for ${playingFor}` : 'Playing now'}, according to Discord"
+    ><svg class="intro__sprite intro__invader" viewBox="0 0 11 8" aria-hidden="true"
+      ><path class="intro__invader-a" d="M2 0h1v1h-1zM8 0h1v1h-1zM3 1h1v1h-1zM7 1h1v1h-1zM2 2h7v1h-7zM1 3h2v1h-2zM4 3h3v1h-3zM8 3h2v1h-2zM0 4h11v1h-11zM0 5h1v1h-1zM2 5h7v1h-7zM10 5h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM3 7h2v1h-2zM6 7h2v1h-2z" /><path class="intro__invader-b" d="M2 0h1v1h-1zM8 0h1v1h-1zM0 1h1v1h-1zM3 1h1v1h-1zM7 1h1v1h-1zM10 1h1v1h-1zM0 2h1v1h-1zM2 2h7v1h-7zM10 2h1v1h-1zM0 3h3v1h-3zM4 3h3v1h-3zM8 3h3v1h-3zM0 4h11v1h-11zM1 5h9v1h-9zM2 6h1v1h-1zM8 6h1v1h-1zM1 7h1v1h-1zM9 7h1v1h-1z" /></svg
+    ><span class="intro__pill" aria-hidden="true"
+      ><strong>{playingFor ? `Playing for ${playingFor}` : 'Playing now'}</strong>according to Discord</span
+    ></span
   >
 {/snippet}
 
@@ -86,7 +97,7 @@
 
 <p class="intro" aria-live="polite">
   {#if game}
-    You caught me while I’m gaming! I’m currently playing {@render fact(game.name, null, 'played', true)}{#if playingFor}{' '}for <span class="intro__tail">{playingFor}</span>{/if}{#if song}{' '}and {@render music()}{/if}.
+    You caught me while I’m gaming! I’m currently playing {@render fact(game.name, null, 'played', true)}{#if song}{' '}and {@render music()}{/if}.
   {:else if seen && song}
     I was last seen playing {@render fact(seen.name, seen.url, 'played')} and {#if listening}I’m {/if}{@render music()}{#if listening}{' '}right now{/if}.
   {:else if seen}
@@ -96,6 +107,10 @@
   {/if}
   {#if film || video}
     {#if film}I recently rated {@render fact(film.title, film.link, 'watched')}
-      <span class="intro__stars" aria-label="{film.rating} stars">{stars(film.rating)}</span>{/if}{#if film && video}{' '}and{/if}{#if video}{film ? ' ' : 'I '}plan to watch a video from {@render fact(video.channel, video.link, 'saved')} next{/if}.
+      <span class="intro__stars" role="img" aria-label="{film.rating} out of 5 stars"
+        >{#each Array(Math.floor(film.rating)) as _}<svg viewBox="0 0 24 24" aria-hidden="true"><path d={STAR} /></svg
+        >{/each}{#if film.rating % 1}<svg class="intro__half" viewBox="0 0 12 24" aria-hidden="true"><path d={STAR} /></svg
+        >{/if}</span
+      >{/if}{#if film && video}{' '}and{/if}{#if video}{film ? ' ' : 'I '}plan to watch a video from {@render fact(video.channel, video.link, 'saved')} next{/if}.
   {/if}
 </p>

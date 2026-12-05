@@ -45,9 +45,26 @@ a.intro__fact:focus-visible {
   color: var(--fact-color);
 }
 
-/* "1 hour and 12 minutes" stays on one line */
-.intro__tail {
+/* a fact and its sprite stay together; wider screens keep each fact whole */
+.intro__group {
   white-space: nowrap;
+}
+
+.intro__group.is-long {
+  white-space: normal;
+}
+
+.intro__live {
+  white-space: nowrap;
+}
+
+@media (max-width: 40rem) {
+  .intro__group {
+    white-space: normal;
+  }
+  .intro__live {
+    white-space: nowrap;
+  }
 }
 
 .intro__sprite {
@@ -55,7 +72,59 @@ a.intro__fact:focus-visible {
   height: 0.72em;
   margin-left: 0.16em;
   vertical-align: baseline;
-  cursor: help;
+}
+
+/*
+  the sprite's pill: a little label that pops up over it on hover or
+  focus, in the body face so it reads as a note rather than the sentence.
+*/
+.intro__live {
+  position: relative;
+  outline: none;
+  cursor: default;
+}
+
+.intro__live:focus-visible .intro__sprite {
+  outline: 2px solid var(--color-snow);
+  outline-offset: 0.08em;
+  border-radius: 2px;
+}
+
+.intro__pill {
+  position: absolute;
+  z-index: var(--z-pop);
+  bottom: calc(100% + 0.25rem);
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0.45rem 0.85rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-snow);
+  color: var(--color-cobalt-deep);
+  font-size: 0.8125rem;
+  font-weight: 450;
+  font-stretch: 100%;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: 0 8px 24px rgb(15 22 119 / 0.35);
+  opacity: 0;
+  transform: translate(-50%, 0.3rem) scale(0.92);
+  transform-origin: 50% 100%;
+  transition: opacity var(--dur-quick), transform var(--dur-quick) var(--ease-spring);
+  pointer-events: none;
+}
+
+.intro__pill strong {
+  font-weight: 750;
+}
+
+.intro__live:hover .intro__pill,
+.intro__live:focus-visible .intro__pill,
+.intro__live:focus .intro__pill {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
 }
 
 .intro__eq {
@@ -105,12 +174,26 @@ a.intro__fact:focus-visible {
 }
 
 .intro__stars {
-  color: var(--color-watched);
-  font-stretch: 100%;
-  letter-spacing: -0.04em;
+  display: inline-flex;
+  gap: 0.03em;
+  margin-right: 0.12em;
+  vertical-align: -0.06em;
+  white-space: nowrap;
+}
+
+/* drawn stars, so a half rating gets a real half star, letterboxd style */
+.intro__stars svg {
+  width: 0.8em;
+  height: 0.8em;
+  fill: var(--color-watched);
+}
+
+.intro__stars .intro__half {
+  width: 0.4em;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .intro__pill { transition: none; }
   .intro__eq i,
   .intro__invader,
   .intro__invader-a,
