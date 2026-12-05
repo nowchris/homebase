@@ -64,15 +64,7 @@
   const liveGame = $derived(stat === 'played' ? live.game : null);
   // a game that ended while the page was open beats steam's answer (and
   // covers games steam doesn't know, like tft)
-  let endedHere: LastSeen | null = $state(null);
-  let previousGame: typeof liveGame = null;
-  $effect(() => {
-    if (previousGame && !liveGame) {
-      endedHere = { name: previousGame.name, at: new Date().toISOString(), image: previousGame.image, url: null };
-    }
-    previousGame = liveGame;
-  });
-  const seen = $derived(stat === 'played' ? (endedHere ?? lastSeen) : null);
+  const seen = $derived(stat === 'played' ? (live.ended ?? lastSeen) : null);
   // minutes played so far, refreshed every 30 seconds while a game is on
   let clock = $state(Date.now());
   $effect(() => {

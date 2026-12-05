@@ -1,0 +1,93 @@
+<!--
+  how i'd build this: the site opens with one sentence made of live data.
+  the server hands over what it knows at render time (the last song, the
+  last steam game, the newest rated film, the next video), and the shared
+  live store takes over in the browser: the now playing poll swaps in the
+  current song, and lanyard's socket says when i'm in a game. svelte
+  re-renders the sentence whenever any of it changes.
+
+  each fact is a link in its stat's color, so the sentence reads like a
+  legend for the rows below it. while something is playing right now,
+  that word beats like the live markers do.
+
+  from scratch: the same sentence built with template strings and
+  innerHTML, re-run whenever the poll or the socket brings something new.
+-->
+<script lang="ts">
+  import type { NowPlaying } from '../../lib/now-playing';
+  import type { LastSeen } from '../../lib/last-played';
+  import type { NextVideo, RatedFilm } from '../../lib/intro';
+  import { stars } from '../../lib/intro';
+  import { live } from '../../lib/live.svelte';
+  import './Intro.css';
+
+  interface Props {
+    initialNow: NowPlaying | null; // the server's answer, until the first poll
+    lastSeen: LastSeen | null;     // newest steam game
+    film: RatedFilm | null;
+    video: NextVideo | null;
+  }
+  let { initialNow, lastSeen, film, video }: Props = $props();
+
+  const now = $derived(live.now ?? initialNow);
+  const song = $derived(now && now.status !== 'unavailable' ? now : null);
+  const listening = $derived(song?.status === 'playing');
+  const artist = $derived(song ? song.track.artists[0] : '');
+  const game = $derived(live.game);
+  const seen = $derived(live.ended ?? lastSeen);
+
+  // "for 47 minutes", "for 1 hour and 12 minutes", ticking every 30 seconds
+  let clock = $state(Date.now());
+  $effect(() => {
+    if (!game?.startedAt) return;
+    const t = setInterval(() => (clock = Date.now()), 30_000);
+    return () => clearInterval(t);
+  });
+  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const playingFor = $derived.by(() => {
+    if (!game?.startedAt) return '';
+    const minutes = Math.max(1, Math.round((clock - game.startedAt) / 60_000));
+    const h = Math.floor(minutes / 60);
+    const m = minutes % 60;
+    if (!h) return plural(m, 'minute');
+    return m ? `${plural(h, 'hour')} and ${plural(m, 'minute')}` : plural(h, 'hour');
+  });
+</script>
+
+{#snippet fact(text: string, href: string | null | undefined, kind: string, isLive = false)}
+  {#if href}
+    <a class="intro__fact" class:is-live={isLive} data-kind={kind} {href} target="_blank" rel="noopener">{text}</a>
+  {:else}
+    <span class="intro__fact" class:is-live={isLive} data-kind={kind}>{text}</span>
+  {/if}
+{/snippet}
+
+{#snippet music()}
+  {#if listening}
+    listening to {@render fact(song!.track.name, song!.track.url, 'listened', true)} by {@render fact(artist, null, 'listened')}
+  {:else}
+    just listened to {@render fact(artist, null, 'listened')}’s {@render fact(song!.track.name, song!.track.url, 'listened')}
+  {/if}
+{/snippet}
+
+<p class="intro" aria-live="polite">
+  {#if game}
+    You caught me while I’m gaming! I’m currently playing {@render fact(game.name, null, 'played', true)}{#if playingFor}{' '}for{' '}{/if}<span class="intro__tail"
+      >{playingFor}<span class="intro__mark"
+        ><span class="intro__star" aria-hidden="true">*</span><span class="intro__note"
+          ><span class="visually-hidden">(</span>according to Discord<span class="visually-hidden">)</span
+          ><svg class="intro__arrow" viewBox="0 0 40 24" aria-hidden="true"><path d="M4 20c8 1 20-2 28-14m0 0-1 7m1-7-7 1" /></svg
+        ></span></span
+      ></span>{#if song}{' '}and {@render music()}{/if}.
+  {:else if seen && song}
+    I was last seen playing {@render fact(seen.name, seen.url, 'played')} and {#if listening}I’m {/if}{@render music()}{#if listening}{' '}right now{/if}.
+  {:else if seen}
+    I was last seen playing {@render fact(seen.name, seen.url, 'played')}.
+  {:else if song}
+    {listening ? 'I’m' : 'I'} {@render music()}.
+  {/if}
+  {#if film || video}
+    {#if film}I recently rated {@render fact(film.title, film.link, 'watched')}
+      <span class="intro__stars" aria-label="{film.rating} stars">{stars(film.rating)}</span>{/if}{#if film && video}{' '}and{/if}{#if video}{film ? ' ' : 'I '}plan to watch a video from {@render fact(video.channel, video.link, 'saved')} next{/if}.
+  {/if}
+</p>

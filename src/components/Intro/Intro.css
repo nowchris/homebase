@@ -1,0 +1,137 @@
+/*
+  the intro sentence: the loudest thing on the page, so it gets the
+  display face big. the glue words are narrow and quiet; the facts are
+  wide, heavy and in their stat's color, so they read first.
+*/
+.intro {
+  --intro-size: clamp(2rem, 4.4vw, 3.75rem);
+  margin: 3rem 0 0;
+  max-width: 19em;
+  font-size: var(--intro-size);
+  line-height: 1.3; /* room between lines for the handwritten note */
+  font-weight: 500;
+  font-stretch: 80%;
+  color: var(--color-frost);
+  text-wrap: pretty;
+}
+
+.intro__fact {
+  font-weight: 850;
+  font-stretch: 125%;
+  color: var(--color-snow);
+  text-decoration: underline;
+  text-decoration-thickness: 0.07em;
+  text-underline-offset: 0.12em;
+  text-decoration-color: var(--fact-color);
+  transition: color var(--dur-quick);
+}
+
+.intro__fact[data-kind='played'] { --fact-color: var(--color-played); }
+.intro__fact[data-kind='listened'] { --fact-color: var(--color-listened); }
+.intro__fact[data-kind='watched'] { --fact-color: var(--color-watched); }
+.intro__fact[data-kind='saved'] { --fact-color: var(--color-saved); }
+
+a.intro__fact:hover,
+a.intro__fact:focus-visible {
+  color: var(--fact-color);
+}
+
+/*
+  live: the word that's happening right now takes its color and kicks on
+  the beat, the same feel as the live markers. inline-block so it can
+  scale without nudging the words around it.
+*/
+.intro__fact.is-live {
+  display: inline-block;
+  margin-inline: 0.06em; /* room to swell without touching its neighbours */
+  color: var(--fact-color);
+  animation: fact-beat 1.1s linear infinite;
+}
+
+.intro__fact[data-kind='played'].is-live {
+  animation-duration: 0.9s;
+}
+
+@keyframes fact-beat {
+  0% { transform: scale(1); text-decoration-thickness: 0.07em; }
+  6% { transform: scale(1.05); text-decoration-thickness: 0.14em; }
+  16% { transform: scale(0.985); text-decoration-thickness: 0.07em; }
+  28% { transform: scale(1.012); }
+  40%, 100% { transform: scale(1); }
+}
+
+.intro__stars {
+  color: var(--color-watched);
+  font-stretch: 100%;
+  letter-spacing: -0.04em;
+}
+
+/*
+  the cheeky footnote: a handwritten asterisk on the line, and "according
+  to Discord" scrawled into the gap above it with an arrow down to it.
+  absolutely placed, so it never moves the sentence. the duration and the
+  asterisk never wrap apart.
+*/
+.intro__tail {
+  white-space: nowrap;
+}
+
+.intro__mark {
+  position: relative;
+}
+
+.intro__star {
+  display: inline-block;
+  font-family: var(--font-hand);
+  font-weight: 700;
+  font-size: 1.3em;
+  line-height: 0;
+  color: var(--color-scribble);
+  transform: translate(0.04em, -0.08em) rotate(12deg);
+}
+
+.intro__note {
+  position: absolute;
+  top: 0;
+  right: -0.15em;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.1em;
+  font-family: var(--font-hand);
+  font-weight: 600;
+  font-stretch: 100%;
+  font-size: 0.5em;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--color-scribble);
+  text-shadow: 0 0 6px var(--color-cobalt), 0 0 2px var(--color-cobalt);
+  /* lift it clear of the line it belongs to, into the gap above */
+  transform: translateY(-95%) rotate(-5deg);
+  transform-origin: 100% 100%;
+  pointer-events: none;
+}
+
+.intro__arrow {
+  width: 1.6em;
+  height: 1em;
+  flex: none;
+  transform: translateY(0.35em);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro__fact.is-live { animation: none; }
+}

@@ -14,6 +14,7 @@
 import Base from '../layouts/Base.astro';
 import StatList from '../components/StatRow/StatList.svelte';
 import NowPlaying from '../components/NowPlaying/NowPlaying.svelte';
+import Intro from '../components/Intro/Intro.svelte';
 import WorkList from '../components/WorkList.astro';
 import { env } from 'cloudflare:workers';
 import { stats } from '../stats';
@@ -22,6 +23,8 @@ import { currentSeason, seasonLabel, seasonMonths } from '../lib/seasons';
 import { getSeasonSummaries } from '../lib/summaries';
 import { listenedSoFar } from '../lib/listened-live';
 import { lastPlayed } from '../lib/last-played';
+import { currentlyPlaying } from '../lib/now-playing-source';
+import { latestRated, nextVideo } from '../lib/intro';
 
 export const prerender = false;
 
@@ -29,7 +32,14 @@ const now = new Date();
 const today = now.toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
 const season = currentSeason(now);
 // listened is the one stat that's fresher than last night: its real count comes from stats.fm (cached 10 min)
-const [listenedNow, lastGame] = await Promise.all([listenedSoFar(season), lastPlayed(env)]);
+// everything below is cached or a single row, so the page stays quick
+const [listenedNow, lastGame, initialNow, film, video] = await Promise.all([
+  listenedSoFar(season),
+  lastPlayed(env),
+  currentlyPlaying().catch(() => null),
+  latestRated(env.DB),
+  nextVideo(env.DB),
+]);
 const summaries = await getSeasonSummaries(env.DB, season, today, { listened: listenedNow });
 
 // "day 34 of 120": how far into the season today is, counted in eastern days
@@ -61,8 +71,9 @@ const rows = stats.map((s) => {
 
 <Base>
   <section class="report">
-    <!-- renders nothing: it polls now playing for the listened row -->
+    <!-- renders nothing: it polls now playing for the intro and the listened row -->
     <NowPlaying client:load />
+    <Intro client:load initialNow={initialNow} lastSeen={lastGame} film={film} video={video} />
     <header class="season" id="now">
       <p class="season__day">Day {dayOf} of {daysIn}</p>
       <h1 class="season__title">my <span class="season__name">{name}</span> so far</h1>

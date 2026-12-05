@@ -75,7 +75,10 @@ export function watchPresence(): () => void {
         ws?.send(JSON.stringify({ op: 2, d: { subscribe_to_id: DISCORD_USER_ID } }));
       } else if (msg.op === 0 && (msg.t === 'INIT_STATE' || msg.t === 'PRESENCE_UPDATE')) {
         wait = RETRY_FIRST_MS; // a working connection resets the backoff
-        live.game = gameFrom(msg.d?.activities);
+        const next = gameFrom(msg.d?.activities);
+        // a game that just stopped becomes "was seen playing … just now"
+        if (live.game && !next) live.ended = { name: live.game.name, at: new Date().toISOString(), image: live.game.image, url: null };
+        live.game = next;
       }
     };
 
