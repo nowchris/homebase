@@ -1,6 +1,6 @@
 /*
   how i'd build this: the two facts the intro sentence needs that live in
-  D1: the newest film i gave a rating (from letterboxd) and the newest
+  D1: one of the last five films i rated (from letterboxd) and the newest
   video on my "Up Next" playlist. both are one-row queries the page runs
   when it renders. a broken query leaves its part of the sentence out
   rather than breaking the page.
@@ -18,11 +18,17 @@ export interface NextVideo {
   link: string;
 }
 
+// one of my last five rated films, picked at random on each visit, so the
+// sentence changes a little every time someone comes back
+const RECENT_FILMS = 5;
+
 export async function latestRated(db: D1Database): Promise<RatedFilm | null> {
   try {
-    return await db
-      .prepare('SELECT title, rating, link FROM film_watches WHERE rating IS NOT NULL ORDER BY watched_date DESC, rowid DESC LIMIT 1')
-      .first<RatedFilm>();
+    const { results } = await db
+      .prepare('SELECT title, rating, link FROM film_watches WHERE rating IS NOT NULL ORDER BY watched_date DESC, rowid DESC LIMIT ?')
+      .bind(RECENT_FILMS)
+      .all<RatedFilm>();
+    return results.length ? results[Math.floor(Math.random() * results.length)] : null;
   } catch {
     return null;
   }
