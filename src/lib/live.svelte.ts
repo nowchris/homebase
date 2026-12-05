@@ -18,5 +18,12 @@ export interface Game {
   image: string | null;
 }
 
-// now: what's playing · heard: songs that finished while this page was open · game: what i'm playing
-export const live = $state<{ now: NowPlaying | null; heard: number; game: Game | null }>({ now: null, heard: 0, game: null });
+// now: what's playing · heard: songs that finished while this page was open ·
+// game: what i'm playing · wake: bumped when someone opens the listened card,
+// so a poller that went quiet after 5 minutes asks again
+export const live = $state<{ now: NowPlaying | null; heard: number; game: Game | null; wake: number }>({
+  now: null,
+  heard: 0,
+  game: null,
+  wake: 0,
+});

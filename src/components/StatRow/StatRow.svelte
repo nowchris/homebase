@@ -15,13 +15,14 @@
     its width and weight come from `percent`, bounce.ts animates it in and
     tick.ts counts it up.
   */
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import type { StatKey } from '../../stats';
   import type { Highlight } from '../../lib/summaries';
   import { bounceIn, paint } from '../../lib/motion/bounce';
   import { tickNow, tickUp } from '../../lib/motion/tick';
   import { icons } from './icons';
   import { live } from '../../lib/live.svelte';
+  import type { LastSeen } from '../../lib/last-played';
   import './StatRow.css';
 
   interface Props {
@@ -35,9 +36,10 @@
     delta?: number | null;          // growth since yesterday's total
     highlight?: Highlight | null;   // what the marker's card shows
     order?: number;       // position in the list, staggers the first bounce
+    lastSeen?: LastSeen | null;     // played only: the last game steam saw me in
   }
 
-  let { stat, label, unit, value, percent = 0, note = '', status = 'empty', delta = null, highlight = null, order = 0 }: Props = $props();
+  let { stat, label, unit, value, percent = 0, note = '', status = 'empty', delta = null, highlight = null, order = 0, lastSeen = null }: Props = $props();
 
   const hasData = $derived(status !== 'empty' && value !== undefined);
   const grew = $derived(hasData && delta !== null && delta > 0);
@@ -55,14 +57,26 @@
     weight: hasData ? 350 + 5.5 * percent : 300,
   });
 
-  // the listened row's card shows what's playing right now, when something is
+  // the listened row's card shows what's playing right now, or the last song
   const liveTrack = $derived(stat === 'listened' && live.now?.status === 'playing' ? live.now.track : null);
+  const lastSong = $derived(stat === 'listened' && live.now?.status === 'recent' ? live.now : null);
   // and the played row's card shows the game i'm in, when i'm in one
   const liveGame = $derived(stat === 'played' ? live.game : null);
+  // a game that ended while the page was open beats steam's answer (and
+  // covers games steam doesn't know, like tft)
+  let endedHere: LastSeen | null = $state(null);
+  let previousGame: typeof liveGame = null;
+  $effect(() => {
+    if (previousGame && !liveGame) {
+      endedHere = { name: previousGame.name, at: new Date().toISOString(), image: previousGame.image, url: null };
+    }
+    previousGame = liveGame;
+  });
+  const seen = $derived(stat === 'played' ? (endedHere ?? lastSeen) : null);
   // minutes played so far, refreshed every 30 seconds while a game is on
   let clock = $state(Date.now());
   $effect(() => {
-    if (!liveGame) return;
+    if (!liveGame && !lastSong && !seen) return;
     const t = setInterval(() => (clock = Date.now()), 30_000);
     return () => clearInterval(t);
   });
@@ -72,6 +86,14 @@
     return minutes < 60 ? `for ${minutes} min` : `for ${Math.floor(minutes / 60)} hr ${minutes % 60} min`;
   });
   const isLive = $derived(liveTrack !== null || liveGame !== null);
+
+  function ago(iso: string, now: number) {
+    const minutes = Math.round((now - Date.parse(iso)) / 60_000);
+    const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+    if (minutes < 60) return rtf.format(-Math.max(minutes, 1), 'minute');
+    if (minutes < 60 * 24) return rtf.format(-Math.round(minutes / 60), 'hour');
+    return rtf.format(-Math.round(minutes / 1440), 'day');
+  }
 
   const card = $derived<Highlight | null>(
     liveGame
@@ -93,6 +115,24 @@
           meta: liveTrack.album,
           image: liveTrack.image,
           url: liveTrack.url,
+        }
+      : seen
+      ? {
+          kicker: 'Was seen playing',
+          title: seen.name,
+          sub: '',
+          meta: ago(seen.at, clock),
+          image: seen.image,
+          url: seen.url,
+        }
+      : lastSong
+      ? {
+          kicker: `Last played ${ago(lastSong.endedAt, clock)}`,
+          title: lastSong.track.name,
+          sub: lastSong.track.artists.slice(0, 3).join(', '),
+          meta: '',
+          image: lastSong.track.image,
+          url: lastSong.track.url,
         }
       : highlight
   );
@@ -136,6 +176,10 @@
   let barEl: HTMLElement;
   let markerEl: HTMLElement | undefined = $state();
   let open = $state(false);
+  // opening the listened card wakes the now playing poller if it went quiet
+  $effect(() => {
+    if (open && stat === 'listened') untrack(() => live.wake++);
+  });
   let hoverTimer: ReturnType<typeof setTimeout> | undefined;
   let openedByHover = false;
 

@@ -9,7 +9,7 @@
   placeholder numbers ever ship.
 
   client:load hydrates the list so it can measure and animate in the
-  browser. now playing fills itself in from /api/now-playing once loaded.
+  browser. now playing polls /api/now-playing and feeds the listened row.
 */
 import Base from '../layouts/Base.astro';
 import StatList from '../components/StatRow/StatList.svelte';
@@ -21,6 +21,7 @@ import { monthRange } from '../lib/months';
 import { currentSeason, seasonLabel, seasonMonths } from '../lib/seasons';
 import { getSeasonSummaries } from '../lib/summaries';
 import { listenedSoFar } from '../lib/listened-live';
+import { lastPlayed } from '../lib/last-played';
 
 export const prerender = false;
 
@@ -28,7 +29,8 @@ const now = new Date();
 const today = now.toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
 const season = currentSeason(now);
 // listened is the one stat that's fresher than last night: its real count comes from stats.fm (cached 10 min)
-const summaries = await getSeasonSummaries(env.DB, season, today, { listened: await listenedSoFar(season) });
+const [listenedNow, lastGame] = await Promise.all([listenedSoFar(season), lastPlayed(env)]);
+const summaries = await getSeasonSummaries(env.DB, season, today, { listened: listenedNow });
 
 // "day 34 of 120": how far into the season today is, counted in eastern days
 const months = seasonMonths(season);
@@ -51,16 +53,17 @@ const rows = stats.map((s) => {
     status: summary?.status ?? ('empty' as const),
     delta: summary?.delta ?? null,
     highlight: summary?.highlight ? { ...summary.highlight, url: summary.highlight.url ?? s.link } : null,
+    // the played card says what i was last seen playing (steam), not the season's top game
+    lastSeen: s.key === 'played' ? lastGame : null,
   };
 });
 ---
 
 <Base>
   <section class="report">
-    <div class="report__now" id="now">
-      <NowPlaying client:load />
-    </div>
-    <header class="season">
+    <!-- renders nothing: it polls now playing for the listened row -->
+    <NowPlaying client:load />
+    <header class="season" id="now">
       <p class="season__day">Day {dayOf} of {daysIn}</p>
       <h1 class="season__title">my <span class="season__name">{name}</span> so far</h1>
     </header>
@@ -73,9 +76,6 @@ const rows = stats.map((s) => {
 <style>
   .report {
     padding-bottom: var(--spacing-section);
-  }
-  .report__now {
-    margin-top: 2.5rem;
   }
   /*
     the season header: quiet on purpose, the stats are the loud part.

@@ -11,6 +11,7 @@ export interface OwnedGame {
   appid: number;
   name: string;
   playtime_forever: number; // minutes
+  rtime_last_played?: number; // unix seconds, 0 if never
 }
 
 export async function steamCredentials(env: Env) {
