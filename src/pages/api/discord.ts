@@ -1,0 +1,83 @@
+/*
+  how i'd build this: discord sends every slash command to this one url
+  as a POST (an "interactions endpoint"), so the bot needs no server of
+  its own. three steps:
+
+  1. check the signature, or answer 401
+  2. discord's PING (sent when saving the url in the portal) gets a PONG
+  3. a command gets "thinking…" straight away (discord gives up after 3
+     seconds), then the real work runs in ctx.waitUntil and edits that
+     reply when it's done
+
+  only my discord account can use it; everyone else gets a polite no.
+  replies are ephemeral (only i see them), so nothing leaks into a
+  channel by accident.
+
+  from scratch on a plain worker you'd write the same thing in `fetch`.
+*/
+import type { APIRoute } from 'astro';
+import { env } from 'cloudflare:workers';
+import { isFromDiscord } from '../../discord/verify';
+import { commands } from '../../discord/commands';
+import { NOT_YOU } from '../../discord/knobs';
+
+export const prerender = false;
+
+// discord's numbers for these: https://discord.com/developers/docs/interactions/receiving-and-responding
+const PING = 1;
+const COMMAND = 2;
+const PONG = 1;
+const REPLY = 4;
+const THINKING = 5;
+const ONLY_ME = 64; // message flag: ephemeral
+
+interface Interaction {
+  type: number;
+  token: string;
+  member?: { user: { id: string } };
+  user?: { id: string };
+  data?: { name: string; options?: { name: string; value: string | number | boolean }[] };
+}
+
+export const POST: APIRoute = async ({ request, locals }) => {
+  const body = await request.text();
+  const [publicKey, appId, me] = await Promise.all([
+    env.DISCORD_PUBLIC_KEY.get(),
+    env.DISCORD_APP_ID.get(),
+    env.DISCORD_USER_ID.get(),
+  ]);
+
+  if (!(await isFromDiscord(request, body, publicKey))) {
+    return new Response('bad signature', { status: 401 });
+  }
+
+  const interaction = JSON.parse(body) as Interaction;
+  if (interaction.type === PING) return Response.json({ type: PONG });
+  if (interaction.type !== COMMAND || !interaction.data) return new Response('unsupported', { status: 400 });
+
+  const userId = interaction.member?.user.id ?? interaction.user?.id;
+  if (userId !== me) return Response.json({ type: REPLY, data: { content: NOT_YOU, flags: ONLY_ME } });
+
+  const command = commands.find((c) => c.definition.name === interaction.data!.name);
+  if (!command) return Response.json({ type: REPLY, data: { content: 'Unknown command.', flags: ONLY_ME } });
+
+  const options = Object.fromEntries((interaction.data.options ?? []).map((o) => [o.name, o.value]));
+
+  // the slow part: run the command, then replace "thinking…" with the answer
+  const finish = async () => {
+    let content: string;
+    try {
+      content = await command.run(env, options);
+    } catch (error) {
+      content = `Something broke: ${String(error).slice(0, 300)}`;
+    }
+    await fetch(`https://discord.com/api/v10/webhooks/${appId}/${interaction.token}/messages/@original`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ content: content.slice(0, 2000) }),
+    });
+  };
+  locals.cfContext.waitUntil(finish());
+
+  return Response.json({ type: THINKING, data: { flags: ONLY_ME } });
+};

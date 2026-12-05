@@ -19,6 +19,7 @@ import { wished } from '../stats/wished/collector';
 import { saved } from '../stats/saved/collector';
 import { solved } from '../stats/solved/collector';
 import { totals } from './totals';
+import { syncCommands } from '../discord/sync';
 
 export interface Collector {
   name: string;
@@ -27,8 +28,9 @@ export interface Collector {
   run(env: Env, now: Date): Promise<number>;
 }
 
-// totals goes last: it records the season totals after everything else has run
-const collectors: Collector[] = [listened, watched, played, solved, saved, wished, totals];
+// totals goes after the stats: it records the season totals once they've all run.
+// syncCommands isn't a stat: it sends the discord bot's command list (see src/discord)
+const collectors: Collector[] = [listened, watched, played, solved, saved, wished, totals, syncCommands];
 
 /*
   a test run: set this to a minute a few minutes from now (UTC, ISO
@@ -36,7 +38,7 @@ const collectors: Collector[] = [listened, watched, played, solved, saved, wishe
   its schedule says. afterwards check sync_runs. a time in the past does
   nothing, so it's safe to leave set.
 */
-const RUN_ALL_AT = '2026-12-04T22:00Z';
+const RUN_ALL_AT = '2026-12-05T03:20Z';
 
 const isTestMinute = (now: Date) => now.toISOString().slice(0, 16) === RUN_ALL_AT.slice(0, 16);
 
