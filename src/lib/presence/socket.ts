@@ -16,46 +16,9 @@
   JSON messages, a setInterval for the heartbeat and a setTimeout to
   reconnect. no library.
 */
-import { live, type Game } from '../live.svelte';
-import { DISCORD_USER_ID, IGNORE, INSIDE, RETRY_FIRST_MS, RETRY_MAX_MS, SOCKET_URL } from './knobs';
-
-// the slice of a discord activity this uses: https://discord.com/developers/docs/topics/gateway-events#activity-object
-interface Activity {
-  type: number; // 0 is "playing"
-  name: string;
-  details?: string;
-  state?: string;
-  application_id?: string;
-  timestamps?: { start?: number };
-  assets?: { large_image?: string };
-}
-
-// "mp:external/…" images are proxied by discord's media server; anything
-// else is an asset the game uploaded to its discord application
-function art(a: Activity): string | null {
-  const image = a.assets?.large_image;
-  if (image?.startsWith('mp:')) return `https://media.discordapp.net/${image.slice(3)}`;
-  if (image && a.application_id) return `https://cdn.discordapp.com/app-assets/${a.application_id}/${image}.png`;
-  return null;
-}
-
-// exported so it can be tested on its own
-export function gameFrom(activities: Activity[] = []): Game | null {
-  const a = activities.find((x) => x.type === 0 && !IGNORE.includes(x.name));
-  if (!a) return null;
-
-  // tft shows up as "League of Legends" with "Teamfight Tactics" in the
-  // details line: show the real game, and drop it from the details
-  const inside = INSIDE.find((g) => a.name === g.client && a.details?.includes(g.game));
-  const details = inside ? a.details?.replace(inside.game, '').replace(/^[\s:·(-]+|[\s)]+$/g, '') : a.details;
-
-  return {
-    name: inside?.game ?? a.name,
-    details: [details, a.state].filter(Boolean).join(' · ') || null,
-    startedAt: a.timestamps?.start ?? null,
-    image: art(a),
-  };
-}
+import { live } from '../live.svelte';
+import { gameFrom } from './game';
+import { DISCORD_USER_ID, RETRY_FIRST_MS, RETRY_MAX_MS, SOCKET_URL } from './knobs';
 
 export function watchPresence(): () => void {
   let ws: WebSocket | null = null;

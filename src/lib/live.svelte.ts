@@ -9,14 +9,10 @@
   a subscribe function. svelte's $state gives that reactivity for free.
 */
 import type { NowPlaying } from './now-playing';
+import type { Game } from './presence/game';
 
-// the game i'm in right now, from discord via lanyard (see lib/presence)
-export interface Game {
-  name: string;
-  details: string | null;   // e.g. "Teamfight Tactics · In Game"
-  startedAt: number | null; // ms since epoch, from discord
-  image: string | null;
-}
+// the game i'm in right now comes from discord via lanyard (see lib/presence)
+export type { Game };
 
 // a game that ended while the page was open: "was seen playing … 2 minutes ago"
 export interface SeenGame {

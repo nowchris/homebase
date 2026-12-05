@@ -20,17 +20,22 @@ import { saved } from '../stats/saved/collector';
 import { solved } from '../stats/solved/collector';
 import { totals } from './totals';
 import { syncCommands } from '../discord/sync';
+import { sessions } from '../stats/played/sessions';
 
 export interface Collector {
   name: string;
+  // quiet collectors run often; the logbook only gets their runs that
+  // stored something or failed, so sync_runs isn't 720 rows a day of nothing
+  quiet?: boolean;
   due(now: Date): boolean;
   // returns how many items it stored, for the logbook
   run(env: Env, now: Date): Promise<number>;
 }
 
 // totals goes after the stats: it records the season totals once they've all run.
-// syncCommands isn't a stat: it sends the discord bot's command list (see src/discord)
-const collectors: Collector[] = [listened, watched, played, solved, saved, wished, totals, syncCommands];
+// syncCommands isn't a stat: it sends the discord bot's command list (see src/discord).
+// sessions is the every-other-minute game check (see src/stats/played/sessions.ts)
+const collectors: Collector[] = [listened, watched, played, solved, saved, wished, totals, syncCommands, sessions];
 
 /*
   a test run: set this to a minute a few minutes from now (UTC, ISO
@@ -45,6 +50,10 @@ const isTestMinute = (now: Date) => now.toISOString().slice(0, 16) === RUN_ALL_A
 export async function runDue(env: Env, now: Date) {
   const test = isTestMinute(now);
   for (const collector of collectors.filter((c) => test || c.due(now))) {
+    if (collector.quiet && !test) {
+      await runQuietly(env, collector, now);
+      continue;
+    }
     const started = new Date().toISOString();
     const log = await env.DB.prepare('INSERT INTO sync_runs (collector, started_at) VALUES (?, ?) RETURNING id')
       .bind(collector.name, started)
@@ -62,4 +71,20 @@ export async function runDue(env: Env, now: Date) {
         .run();
     }
   }
+}
+
+// a quiet collector writes one finished row to the logbook, and only when it did something
+async function runQuietly(env: Env, collector: Collector, now: Date) {
+  const started = new Date().toISOString();
+  let items = 0;
+  let error: string | null = null;
+  try {
+    items = await collector.run(env, now);
+  } catch (e) {
+    error = String(e).slice(0, 500);
+  }
+  if (!items && !error) return;
+  await env.DB.prepare('INSERT INTO sync_runs (collector, started_at, finished_at, ok, items, error) VALUES (?, ?, ?, ?, ?, ?)')
+    .bind(collector.name, started, new Date().toISOString(), error ? 0 : 1, items, error)
+    .run();
 }

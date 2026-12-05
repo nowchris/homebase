@@ -6,10 +6,10 @@
 */
 import type { Collector } from '../../collectors';
 import { upsertSummary } from '../../collectors/summary';
-import { easternTime, monthKey, previousMonth } from '../../lib/months';
+import { easternTime, monthKey, monthRange, previousMonth, type MonthKey } from '../../lib/months';
 import { getAppDetails, getOwnedGames } from '../../lib/steam';
 import { SNAPSHOT_HOUR, SNAPSHOT_MINUTE } from './knobs';
-import { summarizePlayed, type Snapshot } from './summarize';
+import { summarizePlayed, type SessionMinutes, type Snapshot } from './summarize';
 
 // the eastern date of a moment, 'YYYY-MM-DD'
 const easternDay = (date: Date) => date.toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
@@ -18,6 +18,24 @@ const nextMonth = (month: string) => {
   const [y, m] = month.split('-').map(Number);
   return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
 };
+
+// discord sessions overlapping the month, each clipped to the month's edges
+// (a session still open counts up to the last time it was seen)
+async function sessionMinutes(db: D1Database, month: string): Promise<SessionMinutes[]> {
+  const { start, end } = monthRange(month as MonthKey);
+  const { results } = await db
+    .prepare(
+      `SELECT game, image, started_at, COALESCE(ended_at, last_seen_at) AS ended_at FROM play_sessions
+       WHERE started_at < ? AND COALESCE(ended_at, last_seen_at) > ?`
+    )
+    .bind(end.toISOString(), start.toISOString())
+    .all<{ game: string; image: string | null; started_at: string; ended_at: string }>();
+  return results.map((r) => ({
+    game: r.game,
+    image: r.image,
+    minutes: Math.max(0, (Math.min(Date.parse(r.ended_at), end.getTime()) - Math.max(Date.parse(r.started_at), start.getTime())) / 60_000),
+  }));
+}
 
 export async function resummarizePlayed(db: D1Database, month: string) {
   const days = await db
@@ -29,13 +47,14 @@ export async function resummarizePlayed(db: D1Database, month: string) {
     .bind(`${month}-01`, `${nextMonth(month)}-01`, `${nextMonth(month)}-01`)
     .all<{ day: string }>();
   const list = days.results.map((d) => d.day);
-  if (list.length < 1) return null;
 
-  const snap = (day: string) =>
-    db.prepare('SELECT * FROM steam_snapshots WHERE day = ?').bind(day).all<Snapshot>().then((r) => r.results);
-  const [start, end] = await Promise.all([snap(list[0]), snap(list[list.length - 1])]);
+  const snap = (day: string | undefined) =>
+    day
+      ? db.prepare('SELECT * FROM steam_snapshots WHERE day = ?').bind(day).all<Snapshot>().then((r) => r.results)
+      : Promise.resolve([] as Snapshot[]);
+  const [start, end, sessions] = await Promise.all([snap(list[0]), snap(list[list.length - 1]), sessionMinutes(db, month)]);
 
-  const result = summarizePlayed(month, start, end);
+  const result = summarizePlayed(month, start, end, sessions);
   if (!result) return null;
   const { topAppid, ...summary } = result;
   // the most played game's real banner (one store request), in place of the guessed one
