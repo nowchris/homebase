@@ -6,6 +6,11 @@
   "replace all", so a renamed or deleted command disappears too, and
   sending the same list twice changes nothing.
 
+  a new command shouldn't wait for the night, though, so every five
+  minutes a second check compares the list with the one last sent (kept
+  in app_state) and sends it straight away if it changed. after a deploy
+  that adds a command, it shows up in discord within five minutes.
+
   from scratch: one PUT request with the bot token in the header.
 */
 import type { Collector } from '../collectors';
@@ -31,6 +36,26 @@ export const syncCommands: Collector = {
     });
     const text = await res.text();
     if (!res.ok) throw new Error(`discord answered ${res.status}: ${text.slice(0, 200)}`);
+    await env.DB.prepare(
+      `INSERT INTO app_state (key, value, updated_at) VALUES (?, ?, ?)
+       ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
+    )
+      .bind(SENT, sentList(), new Date().toISOString())
+      .run();
     return (JSON.parse(text) as unknown[]).length;
+  },
+};
+
+const SENT = 'discord_commands_sent';
+const sentList = () => JSON.stringify(commands.map((c) => c.definition));
+
+export const syncChangedCommands: Collector = {
+  name: 'commands',
+  quiet: true, // only logs when it actually sent a changed list
+  due: (now) => now.getUTCMinutes() % 5 === 0,
+  async run(env, now) {
+    const last = await env.DB.prepare('SELECT value FROM app_state WHERE key = ?').bind(SENT).first<{ value: string }>();
+    if (last?.value === sentList()) return 0;
+    return syncCommands.run(env, now);
   },
 };

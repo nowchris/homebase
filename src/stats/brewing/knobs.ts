@@ -1,9 +1,7 @@
 /*
-  the knobs for the coffee i'm brewing.
+  the knobs for the coffee i'm brewing. new bags come in through /brew in
+  discord (src/discord/brew.ts); there's nothing to schedule.
 */
 
-// #brewing in Flexipop's Mainframe: i post a new bag there when i open it
-export const BREWING_CHANNEL_ID = '1579231152458170541';
-
-// how often the worker reads #brewing (a bag lasts a couple of weeks)
-export const READ_EVERY_HOURS = 2;
+// the longest a field can be, so a slip of the paste can't flood the header
+export const MAX_FIELD = 60;

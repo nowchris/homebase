@@ -7,8 +7,11 @@
 
     🐟🐟🐟🦑🫧🫧🏮
 
-  the number names the day (one puzzle a day since #1), the next line is
-  the score, and the emoji row is kept as it is rather than decoded.
+  but a discord command box flattens the line breaks, so it usually
+  arrives as "Krillion #144 🦐 255 🐟🐟🐟🦑🫧🫧🏮". the pattern doesn't care
+  about the lines: the number after # names the day (one puzzle a day
+  since #1), the first number after that is the score, and whatever's
+  left is the emoji row, kept as it is rather than decoded.
 
   from scratch: one regular expression and a little date math.
 */
@@ -22,12 +25,12 @@ export interface KrillionShare {
   grid: string | null;
 }
 
-const SHARE = /krillion[ \t]*#(\d+)[^\n]*\n\s*([\d,]+)[ \t]*(?:\n\s*(\S[^\n]*))?/i;
+const SHARE = /krillion\s*#(\d+)\D*?(\d[\d,]*)\s*([\s\S]*)$/i;
 
-// postedDay: the eastern day the message was posted, the fallback when
-// the number lands somewhere implausible (a typo, or the anchor is off)
+// postedDay: the eastern day it was sent, the fallback when the number
+// lands somewhere implausible (a typo, or the anchor is off)
 export function readKrillionShare(text: string, postedDay: string): KrillionShare | null {
-  const match = SHARE.exec(text);
+  const match = SHARE.exec(text.trim());
   if (!match) return null;
   const number = Number(match[1]);
   const score = Number(match[2].replace(/,/g, ''));
@@ -35,5 +38,6 @@ export function readKrillionShare(text: string, postedDay: string): KrillionShar
 
   const fromNumber = addDays(KRILLION_DAY_ONE, number - 1);
   const apart = Math.abs(Date.parse(fromNumber) - Date.parse(postedDay)) / 86_400_000;
-  return { number, day: apart <= 7 ? fromNumber : postedDay, score, grid: match[3]?.trim() ?? null };
+  const grid = match[3].replace(/\s+/g, '') || null;
+  return { number, day: apart <= 7 ? fromNumber : postedDay, score, grid };
 }

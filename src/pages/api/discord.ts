@@ -10,15 +10,16 @@
      reply when it's done
 
   only my discord account can use it; everyone else gets a polite no.
-  replies are ephemeral (only i see them), so nothing leaks into a
-  channel by accident.
+  replies are ephemeral (only i see them) unless the command posts in the
+  channel on purpose (/krillion, /brew keep a log there). a failure is
+  always just for me: the "thinking…" is deleted and a ❌ sent privately.
 
   from scratch on a plain worker you'd write the same thing in `fetch`.
 */
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import { isFromDiscord } from '../../discord/verify';
-import { commands } from '../../discord/commands';
+import { commands, Refusal } from '../../discord/commands';
 import { NOT_YOU } from '../../discord/knobs';
 
 export const prerender = false;
@@ -63,21 +64,31 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
   const options = Object.fromEntries((interaction.data.options ?? []).map((o) => [o.name, o.value]));
 
+  const reply = `https://discord.com/api/v10/webhooks/${appId}/${interaction.token}`;
+  const send = (url: string, method: string, body?: object) =>
+    fetch(url, {
+      method,
+      headers: { 'content-type': 'application/json' },
+      body: body && JSON.stringify(body),
+    });
+
   // the slow part: run the command, then replace "thinking…" with the answer
   const finish = async () => {
-    let content: string;
     try {
-      content = await command.run(env, options);
+      const content = await command.run(env, options);
+      await send(`${reply}/messages/@original`, 'PATCH', { content: content.slice(0, 2000), allowed_mentions: { parse: [] } });
     } catch (error) {
-      content = `Something broke: ${String(error).slice(0, 300)}`;
+      const why = error instanceof Refusal ? error.message : `Something broke: ${String(error).slice(0, 300)}`;
+      if (!command.inChannel) {
+        await send(`${reply}/messages/@original`, 'PATCH', { content: `❌ ${why}` });
+        return;
+      }
+      // a public "thinking…" can't turn private, so swap it for a private note
+      await send(`${reply}/messages/@original`, 'DELETE');
+      await send(reply, 'POST', { content: `❌ ${why}`, flags: ONLY_ME });
     }
-    await fetch(`https://discord.com/api/v10/webhooks/${appId}/${interaction.token}/messages/@original`, {
-      method: 'PATCH',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ content: content.slice(0, 2000) }),
-    });
   };
   locals.cfContext.waitUntil(finish());
 
-  return Response.json({ type: THINKING, data: { flags: ONLY_ME } });
+  return Response.json({ type: THINKING, data: { flags: command.inChannel ? 0 : ONLY_ME } });
 };

@@ -6,7 +6,7 @@
 
   from scratch it's one sql query and some string formatting.
 */
-import type { Command } from './commands';
+import type { Command } from './command';
 import { STATUS_COLLECTORS } from './knobs';
 
 interface Run {

@@ -1,7 +1,7 @@
 /*
   how i'd build this: the solved row's marker opens three little bubbles
-  instead of one card: my latest mini, my latest krillion (pasted into
-  #solved on discord), and my latest wordle. each is one row from the puzzles table,
+  instead of one card: my latest mini, my latest krillion (sent with /krillion in
+  discord), and my latest wordle. each is one row from the puzzles table,
   turned into the same highlight shape every other card uses, so the row
   can draw them with its usual card pieces.
 */

@@ -9,13 +9,10 @@
   switch statement on the command name.
 */
 import { status } from './status';
+import { krillion } from './krillion';
+import { brew } from './brew';
+import type { Command } from './command';
 
-export interface Command {
-  // what discord shows: https://discord.com/developers/docs/interactions/application-commands
-  definition: { name: string; description: string; options?: unknown[] };
-  // returns the reply text. it runs after discord has been told "thinking…",
-  // so it can take longer than discord's 3-second limit
-  run(env: Env, options: Record<string, string | number | boolean>): Promise<string>;
-}
+export { Refusal, type Command } from './command';
 
-export const commands: Command[] = [status];
+export const commands: Command[] = [status, krillion, brew];

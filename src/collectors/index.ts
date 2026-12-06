@@ -18,10 +18,8 @@ import { played } from '../stats/played/collector';
 import { wished } from '../stats/wished/collector';
 import { saved } from '../stats/saved/collector';
 import { solved } from '../stats/solved/collector';
-import { syncCommands } from '../discord/sync';
+import { syncCommands, syncChangedCommands } from '../discord/sync';
 import { sessions } from '../stats/played/sessions';
-import { krillionDiscord } from '../stats/solved/krillion-discord';
-import { brewing } from '../stats/brewing/collector';
 
 export interface Collector {
   name: string;
@@ -33,10 +31,11 @@ export interface Collector {
   run(env: Env, now: Date): Promise<number>;
 }
 
-// syncCommands isn't a stat: it sends the discord bot's command list (see src/discord).
-// sessions is the every-other-minute game check (see src/stats/played/sessions.ts),
-// krillion and brewing read what i post in #solved and #brewing (see src/discord/channel.ts)
-const collectors: Collector[] = [listened, watched, played, solved, saved, wished, syncCommands, sessions, krillionDiscord, brewing];
+// syncCommands isn't a stat: it sends the discord bot's command list (see src/discord),
+// nightly and within five minutes of a change.
+// sessions is the every-other-minute game check (see src/stats/played/sessions.ts).
+// krillion and coffee come in through slash commands, so they need no schedule
+const collectors: Collector[] = [listened, watched, played, solved, saved, wished, syncCommands, sessions, syncChangedCommands];
 
 /*
   a test run: set this to a minute a few minutes from now (UTC, ISO
