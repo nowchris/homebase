@@ -1,13 +1,15 @@
 /*
   how i'd build this: when i open a new bag, /brew in #brewing with the
-  bean (and the roaster, origin and tasting notes if i like). discord
-  sends it straight here and it's saved on the spot. the newest brew is
-  what the site calls "currently brewing", so there's no "finished"
-  step: the next bag replaces it. the reply posts in the channel with a
+  bean (and the roaster, origin, tasting notes and the day i opened it,
+  if i like). discord sends it straight here and it's saved on the spot.
+  the last bag i told the bot about is the one the site shows, so
+  there's no "finished" step: the next /brew replaces it. the reply posts in the channel with a
   ✅, as a log.
 */
 import { Refusal, TEXT, type Command } from './command';
 import { MAX_FIELD, MAX_NOTES } from '../stats/brewing/knobs';
+import { readSince } from '../stats/brewing/since';
+import { easternDay, startOfDay } from '../lib/months';
 
 const field = (value: unknown, max = MAX_FIELD) => {
   const text = typeof value === 'string' ? value.trim() : '';
@@ -24,6 +26,7 @@ export const brew: Command = {
       { type: TEXT, name: 'roaster', description: 'Who roasted it' },
       { type: TEXT, name: 'origin', description: 'Where it’s from' },
       { type: TEXT, name: 'notes', description: 'Tasting notes, e.g. blueberry, jasmine' },
+      { type: TEXT, name: 'since', description: 'When you opened it, e.g. Dec 1 or 12/1 (today if blank)' },
     ],
   },
   inChannel: true,
@@ -34,12 +37,17 @@ export const brew: Command = {
     const roaster = field(options.roaster);
     const origin = field(options.origin);
     const notes = field(options.notes, MAX_NOTES);
+    const today = easternDay(new Date());
+    const since = options.since ? readSince(String(options.since), today) : today;
+    if (!since) throw new Refusal('I couldn’t read that date. Try Dec 1, 12/1 or 2026-12-01.');
+    if (since > today) throw new Refusal('That date is in the future.');
 
     await env.DB.prepare('INSERT INTO brews (bean, roaster, origin, notes, started_at) VALUES (?, ?, ?, ?, ?)')
-      .bind(bean, roaster, origin, notes, new Date().toISOString())
+      .bind(bean, roaster, origin, notes, since === today ? new Date().toISOString() : startOfDay(since).toISOString())
       .run();
 
     const tasting = notes ? `\nNotes of ${notes}` : '';
-    return `✅ Now brewing **${bean}**${roaster ? ` from ${roaster}` : ''}${origin ? ` (${origin})` : ''} ☕${tasting}`;
+    const opened = since === today ? '' : ` since ${new Date(`${since}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}`;
+    return `✅ Fueled by **${bean}** coffee${roaster ? ` from ${roaster}` : ''}${origin ? ` (${origin})` : ''}${opened} ☕${tasting}`;
   },
 };

@@ -1,9 +1,10 @@
 ---
 /*
-  how i'd build this: a little aside above the 60 days saying what
-  coffee i'm brewing: the newest bag from /brew in discord
+  how i'd build this: a little aside above the 60 days: "fueled by
+  [bean] coffee from [roaster] since [day]", from my last /brew in discord
   (src/discord/brew.ts). the cup is an inline svg and the steam is three
-  wisps drifting up on css loops, so it needs no javascript at all. with no brew saved, it renders nothing.
+  wisps drifting up on css loops, so it needs no javascript at all. with
+  no brew saved, it renders nothing.
 */
 import type { Brew } from '../../lib/brewing';
 
@@ -12,6 +13,13 @@ interface Props {
 }
 
 const { brew } = Astro.props;
+
+// "Dec 1", with the year only when it isn't this year
+const since = (day: string) => {
+  const date = new Date(`${day}T12:00:00Z`);
+  const thisYear = day.slice(0, 4) === new Date().toISOString().slice(0, 4);
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: thisYear ? undefined : 'numeric', timeZone: 'UTC' });
+};
 ---
 
 {
@@ -28,9 +36,8 @@ const { brew } = Astro.props;
         <path d="M8.5 17.5c2 .8 4 .8 6 0" fill="none" stroke="#fff3e6" stroke-width="1.2" stroke-linecap="round" opacity=".7" />
       </svg>
       <span>
-        currently brewing <b>{brew.bean}</b>
-        {brew.roaster && <> from {brew.roaster}</>}
-        {brew.origin && <span class="brewing__origin"> ({brew.origin})</span>}
+        fueled by <b>{brew.bean}</b> coffee
+        {brew.roaster && <> from {brew.roaster}</>} since {since(brew.since)}
         {brew.notes && <span class="brewing__notes">notes of {brew.notes}</span>}
       </span>
     </p>
@@ -55,11 +62,6 @@ const { brew } = Astro.props;
   .brewing b {
     font-weight: 700;
     color: var(--color-snow);
-  }
-
-  .brewing__origin {
-    color: var(--color-frost);
-    opacity: 0.8;
   }
 
   /* the tasting notes sit on their own line, a touch quieter */
