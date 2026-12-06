@@ -278,11 +278,9 @@
   top: 50%;
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
-  width: 10.5rem; /* BUBBLE_W */
-  min-height: 5.25rem; /* BUBBLE_H */
-  justify-content: center;
-  padding: 0.7rem 0.9rem;
+  gap: 0.1rem;
+  width: max-content; /* as small as its words */
+  padding: 0.55rem 0.8rem 0.6rem;
   border-radius: 1.1rem;
   background: var(--color-snow);
   color: var(--color-cobalt-deep);

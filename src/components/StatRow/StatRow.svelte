@@ -172,49 +172,71 @@
 
   /*
     the solved row's three bubbles: they fly out of the marker and settle
-    around it on an arc, like moons, each tied back to it by a thin line. the arc points wherever
+    around it on an arc, like moons, each tied back to it by a thin line.
+    each starts close to the node and is nudged outward only as far as it
+    takes not to cover the node or another bubble, so they hug it. the arc points wherever
     there's room: straight up mid-bar, up and to the left near the right
     end, up and right near the left end. on a phone there's no room to
-    fan out, so they stack in a column above the marker instead. each
-    bubble's spot is measured when it opens, then clamped to the screen.
+    fan out, so they stack in a column above the marker instead. sizes are
+    measured when it opens, and every spot is kept on screen.
   */
-  const BUBBLE_W = 168; // px, matches .stat-row__bubble
-  const ORBIT = 150; // px from the marker's centre to each bubble's centre
-  const SPREAD = 65; // degrees between neighbouring bubbles
+  const NEAR = 70; // px: where each bubble starts, centre to centre with the node
+  const SPREAD = 70; // degrees between neighbouring bubbles
+  const GAP = 8; // px kept clear between bubbles, and around the node
   let spots: { x: number; y: number }[] = $state([]);
   let bubbleEls: HTMLElement[] = $state([]);
 
   async function placeBubbles() {
-    await tick(); // the bubbles exist now, so their real heights can be read
+    await tick(); // the bubbles exist now, so their real sizes can be read
     if (!markerEl) return;
     const m = markerEl.getBoundingClientRect();
     const cx = m.left + m.width / 2;
+    const nodeR = m.width / 2;
     const width = document.documentElement.clientWidth;
-    const heights = trio.map((_, i) => bubbleEls[i]?.offsetHeight ?? 84);
-    const n = trio.length;
-    let raw: { x: number; y: number }[];
+    const sizes = trio.map((_, i) => ({ w: bubbleEls[i]?.offsetWidth ?? 150, h: bubbleEls[i]?.offsetHeight ?? 80 }));
+    // a bubble's centre x, kept 12px inside the screen
+    const onScreen = (x: number, w: number) => Math.min(Math.max(cx + x - w / 2, 12), width - 12 - w) + w / 2 - cx;
+
     if (width < 640) {
-      // a column above the marker, nearest first, each bubble as tall as it is
-      let y = -(m.height / 2 + 12);
-      raw = heights.map((h) => {
-        const spot = { x: 0, y: y - h / 2 };
+      // a phone: a column above the marker, nearest first, each as tall as it is
+      let y = -(nodeR + 12);
+      spots = sizes.map(({ w, h }) => {
+        const spot = { x: onScreen(0, w), y: y - h / 2 };
         y -= h + 10;
         return spot;
       });
-    } else {
-      // mid-bar the arc points straight up; near an end it leans away from the edge
-      const room = BUBBLE_W + ORBIT;
-      const aim = cx < room ? -20 : width - cx < room ? -160 : -90; // degrees, screen y points down
-      raw = trio.map((_, i) => {
-        const angle = ((aim + (i - (n - 1) / 2) * SPREAD) * Math.PI) / 180;
-        return { x: Math.cos(angle) * ORBIT, y: Math.sin(angle) * ORBIT };
-      });
+      return;
     }
-    // keep every bubble on screen, 12px from the edges
-    spots = raw.map(({ x, y }) => {
-      const left = Math.min(Math.max(cx + x - BUBBLE_W / 2, 12), width - 12 - BUBBLE_W);
-      return { x: left + BUBBLE_W / 2 - cx, y };
-    });
+
+    // mid-bar the arc points straight up; near an end it leans away from the edge
+    const room = 260;
+    const aim = cx < room ? -20 : width - cx < room ? -160 : -90; // degrees, screen y points down
+    const angles = trio.map((_, i) => ((aim + (i - (trio.length - 1) / 2) * SPREAD) * Math.PI) / 180);
+    const radii = trio.map(() => NEAR);
+    const boxOf = (i: number) => {
+      const { w, h } = sizes[i];
+      const x = onScreen(Math.cos(angles[i]) * radii[i], w);
+      const y = Math.sin(angles[i]) * radii[i];
+      return { x, y, l: x - w / 2, r: x + w / 2, t: y - h / 2, b: y + h / 2 };
+    };
+    const overlaps = (a: ReturnType<typeof boxOf>, b: { l: number; r: number; t: number; b: number }) =>
+      a.l < b.r + GAP && a.r > b.l - GAP && a.t < b.b + GAP && a.b > b.t - GAP;
+    const node = { l: -nodeR, r: nodeR, t: -nodeR, b: nodeR };
+
+    // start close, then nudge each bubble outward until it covers neither the node nor another bubble
+    for (let pass = 0; pass < 80; pass++) {
+      let moved = false;
+      for (let i = 0; i < trio.length; i++) {
+        const box = boxOf(i);
+        const blocked = overlaps(box, node) || trio.some((_, j) => j < i && overlaps(box, boxOf(j)));
+        if (blocked) {
+          radii[i] += 4;
+          moved = true;
+        }
+      }
+      if (!moved) break;
+    }
+    spots = trio.map((_, i) => ({ x: boxOf(i).x, y: boxOf(i).y }));
   }
 
   $effect(() => {
