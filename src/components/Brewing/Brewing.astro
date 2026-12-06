@@ -1,0 +1,105 @@
+---
+/*
+  how i'd build this: a little aside in the header saying what coffee i'm
+  brewing, from the newest post in #brewing (src/stats/brewing). the cup is
+  an inline svg and the steam is three wisps drifting up on css loops, so
+  it needs no javascript at all. with no brew saved, it renders nothing.
+*/
+import type { Brew } from '../../lib/brewing';
+
+interface Props {
+  brew: Brew | null;
+}
+
+const { brew } = Astro.props;
+---
+
+{
+  brew && (
+    <p class="brewing">
+      <svg class="brewing__cup" viewBox="0 0 32 32" aria-hidden="true">
+        <g class="brewing__steam" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M10 11c-1.6-2 1.6-3 0-5" />
+          <path d="M15 10c-1.6-2 1.6-3 0-5" />
+          <path d="M20 11c-1.6-2 1.6-3 0-5" />
+        </g>
+        <path d="M5.5 14h19v6.5a7 7 0 0 1-7 7h-5a7 7 0 0 1-7-7Z" fill="var(--color-saved)" />
+        <path d="M24.5 16.5h1.5a3 3 0 0 1 0 6h-2" fill="none" stroke="var(--color-saved)" stroke-width="2" />
+        <path d="M8.5 17.5c2 .8 4 .8 6 0" fill="none" stroke="#fff3e6" stroke-width="1.2" stroke-linecap="round" opacity=".7" />
+      </svg>
+      <span>
+        currently brewing <b>{brew.bean}</b>
+        {brew.roaster && <> from {brew.roaster}</>}
+        {brew.origin && <span class="brewing__origin"> ({brew.origin})</span>}
+      </span>
+    </p>
+  )
+}
+
+<style>
+  .brewing {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+    margin: 0 0 0 auto;
+    max-width: 30rem;
+    font-family: var(--font-hand);
+    font-size: 1.25rem;
+    line-height: 1.1;
+    color: var(--color-frost);
+    transform: rotate(-1.5deg);
+  }
+
+  .brewing b {
+    font-weight: 700;
+    color: var(--color-snow);
+  }
+
+  .brewing__origin {
+    color: var(--color-frost);
+    opacity: 0.8;
+  }
+
+  .brewing__cup {
+    flex: none;
+    width: 36px;
+    height: 36px;
+    color: var(--color-mist);
+    overflow: visible;
+  }
+
+  /* each wisp rises, sways and fades, a beat apart from the others */
+  .brewing__steam path {
+    opacity: 0;
+    animation: brewing-steam 2.8s ease-in-out infinite;
+  }
+  .brewing__steam path:nth-child(2) {
+    animation-delay: 0.9s;
+  }
+  .brewing__steam path:nth-child(3) {
+    animation-delay: 1.8s;
+  }
+
+  @keyframes brewing-steam {
+    0% { opacity: 0; transform: translate(0, 3px); }
+    30% { opacity: 1; }
+    70% { opacity: 0.6; transform: translate(1.5px, -4px); }
+    100% { opacity: 0; transform: translate(-1px, -9px); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .brewing__steam path {
+      animation: none;
+      opacity: 0.7;
+    }
+  }
+
+  /* phones: its own row under the name, left-aligned */
+  @media (max-width: 40rem) {
+    .brewing {
+      margin: 0;
+      flex-basis: 100%;
+      font-size: 1.125rem;
+    }
+  }
+</style>

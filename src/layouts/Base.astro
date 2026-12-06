@@ -7,6 +7,7 @@
   same idea without the copy-paste.
 */
 import '../styles/global.css';
+import Wordmark from '../components/Bubble/Wordmark.svelte';
 
 interface Props {
   title?: string;
@@ -43,8 +44,10 @@ const canonical = new URL(Astro.url.pathname, 'https://chris-snow.com');
   <body>
     <div class="page">
       <header class="site-header">
-        <a class="site-header__mark" href="/" aria-label="chris snow, home">chris snow</a>
-        <!-- the speech bubble lands here in phase 8 -->
+        <!-- my name, and the speech bubble that types lines about it -->
+        <Wordmark client:load />
+        <!-- a page can add a little aside here (the home page's coffee) -->
+        <slot name="header-aside" />
         <nav class="site-nav" aria-label="Main">
           <a href="/#work">Work</a>
           <a href="/#now">Now</a>
@@ -84,12 +87,6 @@ const canonical = new URL(Astro.url.pathname, 'https://chris-snow.com');
     align-items: center;
     gap: calc(var(--spacing) * 4);
     padding: calc(var(--spacing) * 7) 0;
-  }
-
-  .site-header__mark {
-    font-size: 1.1875rem;
-    font-weight: 800;
-    font-stretch: 125%;
   }
 
   .site-nav,

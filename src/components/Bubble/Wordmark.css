@@ -1,0 +1,194 @@
+/*
+  the wordmark and its speech bubble. every overlay is absolutely placed
+  at 0,0 and moved by gsap with transforms, so nothing here pushes the
+  header around.
+*/
+.wordmark {
+  position: relative;
+  min-width: 0;
+}
+
+.wordmark__name {
+  position: relative;
+  z-index: 1;
+  font-size: 1.1875rem;
+  font-weight: 800;
+  font-stretch: 125%;
+}
+
+.wordmark__gap {
+  display: inline-block;
+  width: 0.3em;
+}
+
+.wordmark__endgap {
+  display: inline-block;
+  width: 0;
+}
+
+.wordmark__fx,
+.wordmark__glow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 2;
+}
+
+.wordmark__glow {
+  z-index: 0;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(255 201 60 / 0.6) 0%, rgb(255 201 60 / 0.18) 45%, rgb(255 201 60 / 0) 70%);
+}
+
+.wordmark__sun {
+  z-index: 0;
+  width: 28px;
+  height: 28px;
+}
+
+.wordmark__cap {
+  width: 22px;
+  height: 22px;
+}
+
+.wordmark__sword {
+  width: 32px;
+  height: 32px;
+}
+
+.wordmark__spark {
+  z-index: 3;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff8d6 0%, var(--color-watched) 40%, rgb(255 201 60 / 0) 70%);
+}
+
+/* the pink pen: strike-through, caret and handwriting */
+.wordmark__ink {
+  z-index: 3;
+  fill: none;
+  stroke: var(--color-scribble);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.wordmark__scribble {
+  z-index: 3;
+  padding: 2px 8px 4px 2px;
+  font-family: var(--font-hand);
+  font-size: 25px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--color-scribble);
+  white-space: nowrap;
+}
+
+/* the bubble sits to the right of the name, tilted, tail pointing back */
+.wordmark__bubble {
+  position: absolute;
+  z-index: var(--z-bubble);
+  top: -9px;
+  left: calc(100% + 22px);
+  width: max-content;
+  min-width: 56px;
+  max-width: min(340px, 60vw);
+  padding: 11px 16px 13px;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transform: rotate(2.2deg);
+  transform-origin: -18px 20px;
+}
+
+.wordmark__outline {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  fill: var(--color-cobalt-raised);
+  stroke: var(--color-mist);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.wordmark__typed {
+  position: relative;
+  display: block;
+  font-family: var(--font-hand);
+  font-size: 23px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--color-snow);
+}
+
+.wordmark__caret {
+  display: inline-block;
+  width: 4px;
+  height: 1.05em;
+  margin-left: 3px;
+  background: var(--color-watched);
+  vertical-align: -0.18em;
+  animation: wordmark-blink 1.05s steps(1, end) infinite;
+}
+
+@keyframes wordmark-blink {
+  0%, 50% { opacity: 1; }
+  50.01%, 100% { opacity: 0; }
+}
+
+.wordmark__bubble:focus-visible {
+  outline: 2px solid var(--color-watched);
+  outline-offset: 4px;
+  border-radius: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wordmark__caret {
+    animation: none;
+  }
+}
+
+/*
+  phones: there's no room to the right of the name, so the bubble joins
+  the flow beside it and keeps a fixed height, so the page under it
+  doesn't jump as lines of different lengths type in.
+*/
+@media (max-width: 40rem) {
+  .wordmark {
+    display: flex;
+    flex-basis: 100%;
+    align-items: flex-start;
+    gap: 22px;
+  }
+
+  .wordmark__name {
+    flex: none;
+    padding-top: 9px;
+  }
+
+  .wordmark__bubble {
+    position: relative;
+    top: 0;
+    left: 0;
+    flex: 0 1 auto;
+    max-width: none;
+    min-height: 98px;
+    transform: rotate(1.5deg);
+  }
+
+  .wordmark__typed {
+    font-size: 20px;
+  }
+}
