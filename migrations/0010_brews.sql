@@ -5,5 +5,6 @@ CREATE TABLE brews (
   bean TEXT NOT NULL,
   roaster TEXT,
   origin TEXT,
+  notes TEXT,               -- tasting notes, e.g. blueberry, jasmine
   started_at TEXT NOT NULL
 );

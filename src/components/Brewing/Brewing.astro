@@ -31,6 +31,7 @@ const { brew } = Astro.props;
         currently brewing <b>{brew.bean}</b>
         {brew.roaster && <> from {brew.roaster}</>}
         {brew.origin && <span class="brewing__origin"> ({brew.origin})</span>}
+        {brew.notes && <span class="brewing__notes">notes of {brew.notes}</span>}
       </span>
     </p>
   )
@@ -56,6 +57,14 @@ const { brew } = Astro.props;
   }
 
   .brewing__origin {
+    color: var(--color-frost);
+    opacity: 0.8;
+  }
+
+  /* the tasting notes sit on their own line, a touch quieter */
+  .brewing__notes {
+    display: block;
+    font-size: 0.9em;
     color: var(--color-frost);
     opacity: 0.8;
   }
