@@ -36,7 +36,7 @@ const [lastGame, initialNow, film, video, trio] = await Promise.all([
   currentlyPlaying().catch(() => null),
   latestRated(env.DB),
   nextVideo(env.DB),
-  solvedTrio(env.DB, windows.from),
+  solvedTrio(env.DB),
 ]);
 
 // "Oct 7 – Dec 5"
@@ -75,7 +75,7 @@ const rows = stats.map((s) => {
     highlight: w?.highlight ? { ...w.highlight, url: w.highlight.url ?? s.link } : null,
     // the played card says what i was last seen playing, not the top game
     lastSeen: s.key === 'played' ? lastGame : null,
-    // the solved marker opens three bubbles: latest mini, best krillion, latest wordle
+    // the solved marker opens three bubbles: latest mini, krillion and wordle
     trio: s.key === 'solved' ? trio : [],
   };
 });

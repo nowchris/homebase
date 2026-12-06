@@ -20,6 +20,7 @@ import { saved } from '../stats/saved/collector';
 import { solved } from '../stats/solved/collector';
 import { syncCommands } from '../discord/sync';
 import { sessions } from '../stats/played/sessions';
+import { krillionDiscord } from '../stats/solved/krillion-discord';
 
 export interface Collector {
   name: string;
@@ -32,8 +33,9 @@ export interface Collector {
 }
 
 // syncCommands isn't a stat: it sends the discord bot's command list (see src/discord).
-// sessions is the every-other-minute game check (see src/stats/played/sessions.ts)
-const collectors: Collector[] = [listened, watched, played, solved, saved, wished, syncCommands, sessions];
+// sessions is the every-other-minute game check (see src/stats/played/sessions.ts),
+// krillion reads my pasted results from #solved (see src/stats/solved/krillion-discord.ts)
+const collectors: Collector[] = [listened, watched, played, solved, saved, wished, syncCommands, sessions, krillionDiscord];
 
 /*
   a test run: set this to a minute a few minutes from now (UTC, ISO
