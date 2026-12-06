@@ -54,6 +54,11 @@ a.intro__fact:focus-visible {
   white-space: normal;
 }
 
+/* last resort: a single word wider than the line (rare, but titles exist) breaks mid-word */
+.intro__fact {
+  overflow-wrap: anywhere;
+}
+
 .intro__live {
   white-space: nowrap;
 }
