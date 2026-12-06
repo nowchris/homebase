@@ -1,9 +1,9 @@
 ---
 /*
-  how i'd build this: a little aside across from "selected work": "fueled by
+  how i'd build this: a little aside right after "selected work": "fueled by
   [bean] coffee from [roaster] since [day]", from my last /brew in discord
   (src/discord/brew.ts). the page is busy enough, so only the cup shows,
-  steaming: tapping it writes the line out to its left, left to right,
+  steaming: tapping it writes the line out to its right, left to right,
   like the scribbles on my name. tapping again tucks it away. the note
   floats, so it never pushes the work list around.
 
@@ -79,17 +79,16 @@ const since = (day: string) => {
     color: var(--color-frost);
   }
 
-  /* the note floats to the cup's left, right-aligned against it */
+  /* the note floats to the cup's right */
   .brewing__note {
     position: absolute;
-    right: calc(100% + 10px);
-    bottom: 6px;
+    left: calc(100% + 8px);
+    top: 50%;
     width: max-content;
-    max-width: min(32rem, 70vw);
+    max-width: min(32rem, 60vw);
     margin: 0;
-    text-align: right;
-    transform: rotate(-1.5deg);
-    transform-origin: right center;
+    transform: translateY(-50%) rotate(-1.5deg);
+    transform-origin: left center;
     pointer-events: none;
   }
 
@@ -147,8 +146,8 @@ const since = (day: string) => {
 
   .brewing__cup {
     display: block;
-    width: 56px;
-    height: 56px;
+    width: 48px;
+    height: 48px;
     color: var(--color-mist);
     overflow: visible;
   }
@@ -185,15 +184,19 @@ const since = (day: string) => {
     }
   }
 
-  /* phones: no room beside "selected work", so the note drops below the cup */
+  /*
+    phones: no room beside the cup, so the note drops below the whole
+    "selected work" line. .brewing stops being the anchor, so the card
+    lines up with the heading (the nearest positioned box) instead.
+  */
   @media (max-width: 40rem) {
     .brewing {
+      position: static;
       font-size: 1.125rem;
     }
     .brewing__note {
       top: calc(100% + 4px);
-      right: 0;
-      bottom: auto;
+      left: 0;
       max-width: calc(100vw - 2.5rem);
       z-index: var(--z-pop);
       padding: 8px 12px 10px;
