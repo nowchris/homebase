@@ -1,9 +1,9 @@
 ---
 /*
-  how i'd build this: a little aside in the header saying what coffee i'm
-  brewing: the newest bag from /brew in discord (src/discord/brew.ts). the cup is
-  an inline svg and the steam is three wisps drifting up on css loops, so
-  it needs no javascript at all. with no brew saved, it renders nothing.
+  how i'd build this: a little aside above the 60 days saying what
+  coffee i'm brewing: the newest bag from /brew in discord
+  (src/discord/brew.ts). the cup is an inline svg and the steam is three
+  wisps drifting up on css loops, so it needs no javascript at all. with no brew saved, it renders nothing.
 */
 import type { Brew } from '../../lib/brewing';
 
@@ -42,13 +42,14 @@ const { brew } = Astro.props;
     display: flex;
     align-items: flex-end;
     gap: 6px;
-    margin: 0 0 0 auto;
-    max-width: 30rem;
+    margin: 2.5rem 0 0;
+    max-width: 34rem;
     font-family: var(--font-hand);
     font-size: 1.25rem;
     line-height: 1.1;
     color: var(--color-frost);
     transform: rotate(-1.5deg);
+    transform-origin: left center;
   }
 
   .brewing b {
@@ -103,11 +104,8 @@ const { brew } = Astro.props;
     }
   }
 
-  /* phones: its own row under the name, left-aligned */
   @media (max-width: 40rem) {
     .brewing {
-      margin: 0;
-      flex-basis: 100%;
       font-size: 1.125rem;
     }
   }
