@@ -40,9 +40,10 @@
     highlight?: Highlight | null;   // what the marker's card shows
     order?: number;       // position in the list, staggers the first bounce
     lastSeen?: LastSeen | null;     // played only: the last game steam saw me in
+    trio?: Highlight[];             // solved only: three bubbles instead of one card
   }
 
-  let { stat, label, unit, value, percent = 0, prevAt = null, compare = '', trend = null, note = '', status = 'empty', delta = null, highlight = null, order = 0, lastSeen = null }: Props = $props();
+  let { stat, label, unit, value, percent = 0, prevAt = null, compare = '', trend = null, note = '', status = 'empty', delta = null, highlight = null, order = 0, lastSeen = null, trio = [] }: Props = $props();
 
   const hasData = $derived(status !== 'empty' && value !== undefined);
   // the number's width and weight follow the bar, except with nothing to
@@ -168,6 +169,57 @@
   // to its left in the second half, so it never runs off the edge
   const cardSide = $derived(percent > 50 ? 'left' : 'right');
   const cardId = `highlight-${stat}`;
+
+  /*
+    the solved row's three bubbles: they fly out of the marker and settle
+    around it on an arc, like moons, each tied back to it by a thin line. the arc points wherever
+    there's room: straight up mid-bar, up and to the left near the right
+    end, up and right near the left end. on a phone there's no room to
+    fan out, so they stack in a column above the marker instead. each
+    bubble's spot is measured when it opens, then clamped to the screen.
+  */
+  const BUBBLE_W = 168; // px, matches .stat-row__bubble
+  const ORBIT = 150; // px from the marker's centre to each bubble's centre
+  const SPREAD = 65; // degrees between neighbouring bubbles
+  let spots: { x: number; y: number }[] = $state([]);
+  let bubbleEls: HTMLElement[] = $state([]);
+
+  async function placeBubbles() {
+    await tick(); // the bubbles exist now, so their real heights can be read
+    if (!markerEl) return;
+    const m = markerEl.getBoundingClientRect();
+    const cx = m.left + m.width / 2;
+    const width = document.documentElement.clientWidth;
+    const heights = trio.map((_, i) => bubbleEls[i]?.offsetHeight ?? 84);
+    const n = trio.length;
+    let raw: { x: number; y: number }[];
+    if (width < 640) {
+      // a column above the marker, nearest first, each bubble as tall as it is
+      let y = -(m.height / 2 + 12);
+      raw = heights.map((h) => {
+        const spot = { x: 0, y: y - h / 2 };
+        y -= h + 10;
+        return spot;
+      });
+    } else {
+      // mid-bar the arc points straight up; near an end it leans away from the edge
+      const room = BUBBLE_W + ORBIT;
+      const aim = cx < room ? -20 : width - cx < room ? -160 : -90; // degrees, screen y points down
+      raw = trio.map((_, i) => {
+        const angle = ((aim + (i - (n - 1) / 2) * SPREAD) * Math.PI) / 180;
+        return { x: Math.cos(angle) * ORBIT, y: Math.sin(angle) * ORBIT };
+      });
+    }
+    // keep every bubble on screen, 12px from the edges
+    spots = raw.map(({ x, y }) => {
+      const left = Math.min(Math.max(cx + x - BUBBLE_W / 2, 12), width - 12 - BUBBLE_W);
+      return { x: left + BUBBLE_W / 2 - cx, y };
+    });
+  }
+
+  $effect(() => {
+    if (open && trio.length) untrack(placeBubbles);
+  });
 
   let valueEl: HTMLElement;
   let popEl: HTMLElement | undefined = $state();
@@ -428,7 +480,37 @@
         {/if}
       </button>
 
-      {#if card && open}
+      {#if trio.length && open}
+        <div id={cardId} class="stat-row__trio" style:--at="{percent}%" role="dialog" aria-label="Latest puzzles">
+          <!-- the tethers: a line from the node to each bubble, drawn as they fly out -->
+          <svg class="stat-row__tethers" aria-hidden="true">
+            {#each spots as spot, i (i)}
+              <line x1="0" y1="0" x2={spot.x} y2={spot.y} style:--delay="{i * 45}ms" />
+            {/each}
+          </svg>
+          {#each trio as bubble, i (bubble.kicker)}
+            <div
+              class="stat-row__bubble"
+              bind:this={bubbleEls[i]}
+              style:--x="{spots[i]?.x ?? 0}px"
+              style:--y="{spots[i]?.y ?? 0}px"
+              style:--delay="{i * 45}ms"
+              onmouseenter={hoverOpen}
+              onmouseleave={hoverClose}
+            >
+              <span class="stat-row__kicker">{bubble.kicker}</span>
+              {#if bubble.url}
+                <a class="stat-row__bubble-title stat-row__card-link" href={bubble.url} target="_blank" rel="noopener">
+                  {bubble.title}<span class="sr-only"> (opens in a new tab)</span>
+                </a>
+              {:else}
+                <span class="stat-row__bubble-title">{bubble.title}</span>
+              {/if}
+              <span class="stat-row__card-sub"><strong>{bubble.sub}</strong>{bubble.meta ? `, ${bubble.meta}` : ''}</span>
+            </div>
+          {/each}
+        </div>
+      {:else if card && open}
         <div
           id={cardId}
           class="stat-row__card"

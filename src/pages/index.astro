@@ -25,16 +25,18 @@ import { getWindows, WINDOW_DAYS, type WindowStat } from '../lib/window';
 import { lastPlayed } from '../lib/last-played';
 import { currentlyPlaying } from '../lib/now-playing-source';
 import { latestRated, nextVideo } from '../lib/intro';
+import { solvedTrio } from '../lib/solved-trio';
 
 export const prerender = false;
 
 // everything below is cached or a single row, so the page stays quick
-const [windows, lastGame, initialNow, film, video] = await Promise.all([
-  getWindows(env),
+const windows = await getWindows(env);
+const [lastGame, initialNow, film, video, trio] = await Promise.all([
   lastPlayed(env),
   currentlyPlaying().catch(() => null),
   latestRated(env.DB),
   nextVideo(env.DB),
+  solvedTrio(env.DB, windows.from),
 ]);
 
 // "Oct 7 – Dec 5"
@@ -73,6 +75,8 @@ const rows = stats.map((s) => {
     highlight: w?.highlight ? { ...w.highlight, url: w.highlight.url ?? s.link } : null,
     // the played card says what i was last seen playing, not the top game
     lastSeen: s.key === 'played' ? lastGame : null,
+    // the solved marker opens three bubbles: latest mini, best krillion, latest wordle
+    trio: s.key === 'solved' ? trio : [],
   };
 });
 ---

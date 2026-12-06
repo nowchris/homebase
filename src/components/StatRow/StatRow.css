@@ -234,6 +234,90 @@
   right: clamp(calc(var(--notch-at) * -1), calc(100% - var(--at) - var(--notch-at)), calc(100% - var(--card-w)));
 }
 
+/*
+  the solved row's three bubbles. each is pinned to the marker's centre
+  and pushed out to its spot (--x, --y, measured in StatRow.svelte); the
+  entrance plays that move from the centre outwards, a beat apart, so
+  they burst out of the node and settle around it.
+*/
+.stat-row__trio {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-pop);
+  pointer-events: none;
+}
+
+.stat-row__tethers {
+  position: absolute;
+  left: var(--at);
+  top: 50%;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+}
+
+.stat-row__tethers line {
+  stroke: var(--color-snow);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 5;
+  stroke-linecap: round;
+  opacity: 0.55;
+  animation: tether-in 0.35s ease-out var(--delay) backwards;
+}
+
+@keyframes tether-in {
+  from { opacity: 0; }
+}
+
+.stat-row__bubble {
+  position: absolute;
+  left: var(--at);
+  top: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  width: 10.5rem; /* BUBBLE_W */
+  min-height: 5.25rem; /* BUBBLE_H */
+  justify-content: center;
+  padding: 0.7rem 0.9rem;
+  border-radius: 1.1rem;
+  background: var(--color-snow);
+  color: var(--color-cobalt-deep);
+  box-shadow: 0 10px 28px rgb(15 22 119 / 0.4);
+  transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y)));
+  animation: bubble-out 0.42s var(--ease-spring) var(--delay) backwards;
+  pointer-events: auto;
+}
+
+@keyframes bubble-out {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.2);
+  }
+}
+
+.stat-row__bubble-title {
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  font-weight: 800;
+  font-stretch: 100%;
+  white-space: nowrap;
+  line-height: 1.05;
+  color: inherit;
+  text-decoration: none;
+}
+
+/* the whole bubble is the link's hit area, like the cards */
+.stat-row__bubble .stat-row__card-link::after {
+  border-radius: 1.1rem;
+}
+
+.stat-row__bubble:hover .stat-row__card-link {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
 /* the notch, pointing at the marker. the card may hang past the end of the
    bar by --notch-at (the page's side padding), so at 0% or 100% the notch
    still sits right over the marker instead of beside it */
@@ -530,6 +614,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .stat-row__card { animation: none; }
+  .stat-row__bubble, .stat-row__tethers line { animation: none; }
   .stat-row__marker.is-live { animation: none; box-shadow: 0 0 0 2px var(--color-cobalt), 0 0 0 5px var(--stat-color); }
   .stat-row__marker.is-live::before { animation: none; }
   .stat-row__orbit, .stat-row__lane { display: none; }
