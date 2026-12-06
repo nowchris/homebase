@@ -59,6 +59,27 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* up and down read at a glance; "tracking since" stays quiet */
+.stat-row__percent[data-trend='up'] { color: var(--color-snow); }
+.stat-row__percent[data-trend='down'] { color: var(--color-frost); }
+
+/*
+  the tick: where the previous 60 days landed on this bar. a short post
+  that stands just proud of the track, so the bar reads as "past it" or
+  "short of it" without a second bar.
+*/
+.stat-row__tick {
+  position: absolute;
+  top: 50%;
+  width: 3px;
+  height: 1.1rem;
+  border-radius: 2px;
+  background: var(--color-snow);
+  opacity: 0.75;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
 /* the big stat: its size comes from the list (--fit), its shape from bounce.ts */
 .stat-row__value {
   display: inline-block;

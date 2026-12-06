@@ -19,10 +19,9 @@ const nextMonth = (month: string) => {
   return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
 };
 
-// discord sessions overlapping the month, each clipped to the month's edges
+// discord sessions overlapping [start, end), each clipped to those edges
 // (a session still open counts up to the last time it was seen)
-async function sessionMinutes(db: D1Database, month: string): Promise<SessionMinutes[]> {
-  const { start, end } = monthRange(month as MonthKey);
+export async function sessionMinutesBetween(db: D1Database, start: Date, end: Date): Promise<SessionMinutes[]> {
   const { results } = await db
     .prepare(
       `SELECT game, image, started_at, COALESCE(ended_at, last_seen_at) AS ended_at FROM play_sessions
@@ -36,6 +35,11 @@ async function sessionMinutes(db: D1Database, month: string): Promise<SessionMin
     minutes: Math.max(0, (Math.min(Date.parse(r.ended_at), end.getTime()) - Math.max(Date.parse(r.started_at), start.getTime())) / 60_000),
   }));
 }
+
+const sessionMinutes = (db: D1Database, month: string) => {
+  const { start, end } = monthRange(month as MonthKey);
+  return sessionMinutesBetween(db, start, end);
+};
 
 export async function resummarizePlayed(db: D1Database, month: string) {
   const days = await db

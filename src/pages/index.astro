@@ -1,12 +1,15 @@
 ---
 /*
-  how i'd build this: the home page is this season, live. collectors
-  update their numbers every night (listened is topped up from stats.fm
-  on render, see lib/listened-live.ts), so the page renders on each request
-  (prerender = false) and adds up the season's months from D1. each row
-  also gets its change since yesterday, which the row counts up and pops
-  as "+N". a stat with nothing this season shows "no data yet", so no
-  placeholder numbers ever ship.
+  how i'd build this: the home page is the last 60 days, live, compared
+  with the 60 days before. lib/window.ts counts both windows (and the last
+  24 hours, for each row's "+N") straight from D1 and stats.fm, cached for
+  10 minutes, so the page renders on each request (prerender = false)
+  without hammering anything. a row whose source didn't answer shows "no
+  data yet", so no placeholder numbers ever ship.
+
+  each row's bar is the last 60 days; a tick marks where the 60 days
+  before landed, and the label says how far up or down that is. a stat
+  without 120 days of history says when tracking began instead.
 
   client:load hydrates the list so it can measure and animate in the
   browser. now playing polls /api/now-playing and feeds the listened row.
@@ -18,52 +21,57 @@ import Intro from '../components/Intro/Intro.svelte';
 import WorkList from '../components/WorkList.astro';
 import { env } from 'cloudflare:workers';
 import { stats } from '../stats';
-import { monthRange } from '../lib/months';
-import { currentSeason, seasonLabel, seasonMonths } from '../lib/seasons';
-import { getSeasonSummaries } from '../lib/summaries';
-import { listenedSoFar } from '../lib/listened-live';
+import { getWindows, WINDOW_DAYS, type WindowStat } from '../lib/window';
 import { lastPlayed } from '../lib/last-played';
 import { currentlyPlaying } from '../lib/now-playing-source';
 import { latestRated, nextVideo } from '../lib/intro';
 
 export const prerender = false;
 
-const now = new Date();
-const today = now.toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
-const season = currentSeason(now);
-// listened is the one stat that's fresher than last night: its real count comes from stats.fm (cached 10 min)
 // everything below is cached or a single row, so the page stays quick
-const [listenedNow, lastGame, initialNow, film, video] = await Promise.all([
-  listenedSoFar(season),
+const [windows, lastGame, initialNow, film, video] = await Promise.all([
+  getWindows(env),
   lastPlayed(env),
   currentlyPlaying().catch(() => null),
   latestRated(env.DB),
   nextVideo(env.DB),
 ]);
-const summaries = await getSeasonSummaries(env.DB, season, today, { listened: listenedNow });
 
-// "day 34 of 120": how far into the season today is, counted in eastern days
-const months = seasonMonths(season);
-const start = monthRange(months[0]).start;
-const end = monthRange(months[months.length - 1]).end;
-const DAY = 24 * 60 * 60 * 1000;
-const dayOf = Math.floor((now.getTime() - start.getTime()) / DAY) + 1;
-const daysIn = Math.round((end.getTime() - start.getTime()) / DAY);
-const name = seasonLabel(season);
+// "Oct 7 – Dec 5"
+const short = (day: string) =>
+  new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+
+// the bar, the tick and the words for one row
+function compare(w: WindowStat | undefined) {
+  if (!w || w.value === null) return { percent: 0, prevAt: null, compare: '', trend: null };
+  if (w.previous === null) {
+    return { percent: w.value > 0 ? 100 : 0, prevAt: null, compare: w.since ? `tracking since ${short(w.since)}` : '', trend: null };
+  }
+  const scale = Math.max(w.value, w.previous, 1);
+  const base = { percent: (w.value / scale) * 100, prevAt: (w.previous / scale) * 100 };
+  if (w.previous === 0) return { ...base, compare: w.value ? 'none the 60 days before' : 'same as the 60 days before', trend: w.value ? 'up' : 'flat' } as const;
+  const change = Math.round(((w.value - w.previous) / w.previous) * 100);
+  if (change === 0) return { ...base, compare: 'same as the 60 days before', trend: 'flat' } as const;
+  return {
+    ...base,
+    compare: `${change > 0 ? '+' : '−'}${Math.abs(change)}% vs the 60 days before`,
+    trend: change > 0 ? 'up' : 'down',
+  } as const;
+}
 
 const rows = stats.map((s) => {
-  const summary = summaries.get(s.key);
+  const w = windows.stats[s.key];
+  const hasValue = w !== undefined && w.value !== null;
   return {
     stat: s.key,
     label: s.label,
     unit: s.unit,
-    value: summary?.value,
-    percent: summary?.percent ?? 0,
-    note: summary?.note ?? '',
-    status: summary?.status ?? ('empty' as const),
-    delta: summary?.delta ?? null,
-    highlight: summary?.highlight ? { ...summary.highlight, url: summary.highlight.url ?? s.link } : null,
-    // the played card says what i was last seen playing (steam), not the season's top game
+    value: w?.value ?? undefined,
+    ...compare(w),
+    status: hasValue ? ('ready' as const) : ('empty' as const),
+    delta: w?.lastDay ?? null,
+    highlight: w?.highlight ? { ...w.highlight, url: w.highlight.url ?? s.link } : null,
+    // the played card says what i was last seen playing, not the top game
     lastSeen: s.key === 'played' ? lastGame : null,
   };
 });
@@ -75,8 +83,8 @@ const rows = stats.map((s) => {
     <NowPlaying client:load />
     <Intro client:load initialNow={initialNow} lastSeen={lastGame} film={film} video={video} />
     <header class="season" id="now">
-      <p class="season__day">Day {dayOf} of {daysIn}</p>
-      <h1 class="season__title">my <span class="season__name">{name}</span> so far</h1>
+      <p class="season__day">{short(windows.from)} – {short(windows.to)}</p>
+      <h1 class="season__title">In the last <span class="season__name">{WINDOW_DAYS} days</span> I’ve…</h1>
     </header>
     <StatList client:load rows={rows} />
   </section>
@@ -89,8 +97,8 @@ const rows = stats.map((s) => {
     padding-bottom: var(--spacing-section);
   }
   /*
-    the season header: quiet on purpose, the stats are the loud part.
-    the day count sits small above the title, like a dateline.
+    the window header: quiet on purpose, the stats are the loud part.
+    the dates sit small above the title, like a dateline.
   */
   .season {
     margin: 2.5rem 0 2.5rem;
@@ -105,7 +113,6 @@ const rows = stats.map((s) => {
   .season__name {
     font-weight: 700;
     color: var(--color-snow);
-    text-transform: capitalize;
   }
   .season__day {
     margin: 0 0 0.25rem;

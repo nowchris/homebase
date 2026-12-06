@@ -9,7 +9,7 @@
     and only the parts that use it re-render.
 
     layout, top to bottom: label + note | "% of my busiest season",
-    then the big stat (with a "+N" when it grew since yesterday), then the
+    then the big stat (with a "+N" for the last 24 hours), then the
     bar. the marker at the end of the bar opens the highlight card.
     the size of the big stat is set by the parent list (see StatList.svelte);
     its width and weight come from `percent`, bounce.ts animates it in and
@@ -29,19 +29,25 @@
     stat: StatKey;
     label: string;
     unit: readonly [string, string];
-    value?: number;       // the season's number; undefined until data exists
-    percent?: number;     // value as a share of the busiest season, 0 to 100
+    value?: number;       // the last 60 days; undefined until data exists
+    percent?: number;     // how full the bar is, 0 to 100 (the larger of the two windows is full)
+    prevAt?: number | null;   // where the 60 days before landed on the same bar, 0 to 100
+    compare?: string;         // "+24% vs the 60 days before", or "tracking since Dec 2"
+    trend?: 'up' | 'down' | 'flat' | null;
     note?: string;        // e.g. "Krillion"
     status?: 'ready' | 'empty' | 'approx';  // 'state' would clash with svelte's $state rune
-    delta?: number | null;          // growth since yesterday's total
+    delta?: number | null;          // the last 24 hours, popped as "+N"
     highlight?: Highlight | null;   // what the marker's card shows
     order?: number;       // position in the list, staggers the first bounce
     lastSeen?: LastSeen | null;     // played only: the last game steam saw me in
   }
 
-  let { stat, label, unit, value, percent = 0, note = '', status = 'empty', delta = null, highlight = null, order = 0, lastSeen = null }: Props = $props();
+  let { stat, label, unit, value, percent = 0, prevAt = null, compare = '', trend = null, note = '', status = 'empty', delta = null, highlight = null, order = 0, lastSeen = null }: Props = $props();
 
   const hasData = $derived(status !== 'empty' && value !== undefined);
+  // the number's width and weight follow the bar, except with nothing to
+  // compare against yet ("tracking since"), where it sits in the middle
+  const strength = $derived(prevAt === null ? 50 : percent);
   const grew = $derived(hasData && delta !== null && delta > 0);
   // the number on screen; tick.ts walks it up from yesterday's total
   let shown = $state(value ?? 0);
@@ -53,8 +59,8 @@
 
   // a quiet season reads narrow and light, a busy one wide and heavy
   const shape = $derived({
-    stretch: hasData ? 50 + percent : 80,
-    weight: hasData ? 350 + 5.5 * percent : 300,
+    stretch: hasData ? 50 + strength : 80,
+    weight: hasData ? 350 + 5.5 * strength : 300,
   });
 
   // the listened row's card shows what's playing right now, or the last song
@@ -356,7 +362,7 @@
       {#if status === 'approx'}<span class="stat-row__flag">approximate</span>{/if}
     </span>
     {#if hasData}
-      <span class="stat-row__percent">{Math.round(percent)}% of my busiest season</span>
+      <span class="stat-row__percent" data-trend={trend}>{compare}</span>
     {/if}
   </div>
 
@@ -371,12 +377,16 @@
     {#if hasData}
       <!-- floats up and fades as the number counts; hidden until then -->
       <span class="stat-row__pop" bind:this={popEl} aria-hidden="true"><svg class="stat-row__plus" viewBox="0 0 10 10"><path d="M5 1.5v7M1.5 5h7" /></svg>{popText.toLocaleString('en-US')}</span>
-      {#if gained > 0}<span class="sr-only">, up {gained.toLocaleString('en-US')} since yesterday</span>{/if}
+      {#if gained > 0}<span class="sr-only">, {gained.toLocaleString('en-US')} in the last day</span>{/if}
     {/if}
   </div>
 
   <div class="stat-row__track">
     <span class="stat-row__bar" style:width="{hasData ? percent : 0}%" bind:this={barEl} aria-hidden="true"></span>
+    {#if hasData && prevAt !== null}
+      <!-- where the 60 days before landed: past it is up, short of it is down -->
+      <span class="stat-row__tick" style:left="{prevAt}%" aria-hidden="true"></span>
+    {/if}
     {#if showMarker}
       <button
         type="button"

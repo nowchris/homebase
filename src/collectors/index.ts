@@ -18,7 +18,6 @@ import { played } from '../stats/played/collector';
 import { wished } from '../stats/wished/collector';
 import { saved } from '../stats/saved/collector';
 import { solved } from '../stats/solved/collector';
-import { totals } from './totals';
 import { syncCommands } from '../discord/sync';
 import { sessions } from '../stats/played/sessions';
 
@@ -32,10 +31,9 @@ export interface Collector {
   run(env: Env, now: Date): Promise<number>;
 }
 
-// totals goes after the stats: it records the season totals once they've all run.
 // syncCommands isn't a stat: it sends the discord bot's command list (see src/discord).
 // sessions is the every-other-minute game check (see src/stats/played/sessions.ts)
-const collectors: Collector[] = [listened, watched, played, solved, saved, wished, totals, syncCommands, sessions];
+const collectors: Collector[] = [listened, watched, played, solved, saved, wished, syncCommands, sessions];
 
 /*
   a test run: set this to a minute a few minutes from now (UTC, ISO

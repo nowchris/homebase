@@ -62,3 +62,24 @@ export function easternTime(date: Date) {
   const { hour, minute } = wallClock(date);
   return { hour, minute };
 }
+
+// which day a moment belongs to, in new york: 'YYYY-MM-DD'
+export function easternDay(date: Date): string {
+  const { year, month, day } = wallClock(date);
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+// a 'YYYY-MM-DD' moved by whole days (calendar math, so it ignores clock changes)
+export function addDays(day: string, days: number): string {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+// the instant new york's clock reads midnight on a day
+export function startOfDay(day: string): Date {
+  const [y, m, d] = day.split('-').map(Number);
+  const guess = Date.UTC(y, m - 1, d);
+  const w = wallClock(new Date(guess));
+  const offset = Date.UTC(w.year, w.month - 1, w.day, w.hour, w.minute, w.second) - guess;
+  return new Date(guess - offset);
+}

@@ -37,19 +37,21 @@ export interface SessionMinutes {
 // steam says "FINAL FANTASY RESONANCE", discord says "Final Fantasy Resonance"
 const sameGame = (name: string) => name.toLowerCase().replace(/[™®©]/g, '').trim();
 
-// topAppid comes back too, so the collector can look up that one game's real banner
-export function summarizePlayed(
-  month: string,
-  start: Snapshot[],
-  end: Snapshot[],
-  sessions: SessionMinutes[] = []
-): (Summary & { topAppid: number | null }) | null {
-  if ((!start.length || !end.length) && !sessions.length) return null;
+// one game's minutes after merging steam and discord
+export interface PlayedGame {
+  name: string;
+  minutes: number;
+  appid: number | null;
+  image: string | null;
+}
 
-  type Game = { name: string; minutes: number; appid: number | null; image: string | null };
-  const games = new Map<string, Game>();
+// steam's growth between two snapshots plus discord's sessions, merged per
+// game (the larger of the two), most played first. shared by the monthly
+// summary and the home page's 60-day window.
+export function mergeGames(start: Snapshot[], end: Snapshot[], sessions: SessionMinutes[]): PlayedGame[] {
+  const games = new Map<string, PlayedGame>();
 
-  // steam: each game's growth over the month (a game bought mid-month starts from 0)
+  // steam: each game's growth (a game bought in between starts from 0)
   const before = new Map(start.map((s) => [s.appid, s.minutes]));
   for (const s of end) {
     const delta = s.minutes - (before.get(s.appid) ?? 0);
@@ -70,7 +72,19 @@ export function summarizePlayed(
     else if (g.minutes > steam.minutes) steam.minutes = g.minutes;
   }
 
-  const played = [...games.values()].filter((g) => g.minutes > 0).sort((a, b) => b.minutes - a.minutes);
+  return [...games.values()].filter((g) => g.minutes > 0).sort((a, b) => b.minutes - a.minutes);
+}
+
+// topAppid comes back too, so the collector can look up that one game's real banner
+export function summarizePlayed(
+  month: string,
+  start: Snapshot[],
+  end: Snapshot[],
+  sessions: SessionMinutes[] = []
+): (Summary & { topAppid: number | null }) | null {
+  if ((!start.length || !end.length) && !sessions.length) return null;
+
+  const played = mergeGames(start, end, sessions);
   const minutes = played.reduce((sum, g) => sum + g.minutes, 0);
   const top = played[0];
   const fromFirst = start[0]?.day === `${month}-01`;

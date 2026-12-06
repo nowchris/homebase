@@ -11,7 +11,7 @@ export const GUILD_ID = '1578607487001829427'; // Flexipop's Mainframe
 export const NOT_YOU = 'This bot only takes commands from Chris.';
 
 // /status lists the newest run of each collector, newest first
-export const STATUS_COLLECTORS = ['played', 'sessions', 'wished', 'watched', 'saved', 'listened', 'solved', 'totals', 'commands'];
+export const STATUS_COLLECTORS = ['played', 'sessions', 'wished', 'watched', 'saved', 'listened', 'solved', 'commands'];
 
 // re-send the command list to discord once a day, eastern time (12:50 am),
 // so a new or renamed command shows up by the next morning
