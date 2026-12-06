@@ -89,8 +89,6 @@ const rows = stats.map((s) => {
     <!-- renders nothing: it polls now playing for the intro and the listened row -->
     <NowPlaying client:load />
     <Intro client:load initialNow={initialNow} lastSeen={lastGame} film={film} video={video} />
-    <!-- a little aside about the coffee i'm on, just above the 60 days -->
-    <Brewing brew={brew} />
     <header class="season" id="now">
       <p class="season__day">{short(windows.from)} – {short(windows.to)}</p>
       <h1 class="season__title">In the last <span class="season__name">{WINDOW_DAYS} days</span> I’ve…</h1>
@@ -98,7 +96,10 @@ const rows = stats.map((s) => {
     <StatList client:load rows={rows} />
   </section>
 
-  <WorkList />
+  <WorkList>
+    <!-- the coffee i'm on, a steaming cup across from "selected work" -->
+    <Brewing slot="aside" brew={brew} />
+  </WorkList>
 </Base>
 
 <style>
@@ -111,10 +112,6 @@ const rows = stats.map((s) => {
   */
   .season {
     margin: 2.5rem 0 2.5rem;
-  }
-  /* with the coffee aside above it, the dates tuck in under it */
-  :global(.brewing) + .season {
-    margin-top: 1rem;
   }
   .season__title {
     margin: 0;

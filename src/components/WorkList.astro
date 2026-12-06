@@ -33,7 +33,11 @@ const rows = projects.map((p, i) => {
 ---
 
 <section class="work" id="work" aria-labelledby="work-title">
-  <h2 class="work__title" id="work-title">Selected work</h2>
+  <div class="work__head">
+    <h2 class="work__title" id="work-title">Selected work</h2>
+    <!-- the home page puts the coffee cup here -->
+    <slot name="aside" />
+  </div>
   {rows.map((row) => {
     const Row = row.href ? 'a' : 'div';
     return (
@@ -63,8 +67,16 @@ const rows = projects.map((p, i) => {
     padding-bottom: calc(var(--spacing) * 6);
   }
 
-  .work__title {
+  .work__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: calc(var(--spacing) * 4);
     margin: 0 0 calc(var(--spacing) * 4);
+  }
+
+  .work__title {
+    margin: 0;
     font-size: 0.9375rem;
     font-weight: 600;
     font-stretch: 110%;

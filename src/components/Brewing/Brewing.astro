@@ -1,10 +1,11 @@
 ---
 /*
-  how i'd build this: a little aside above the 60 days: "fueled by
+  how i'd build this: a little aside across from "selected work": "fueled by
   [bean] coffee from [roaster] since [day]", from my last /brew in discord
   (src/discord/brew.ts). the page is busy enough, so only the cup shows,
-  steaming: tapping it writes the line out beside it, left to right, like
-  the scribbles on my name. tapping again tucks it away.
+  steaming: tapping it writes the line out to its left, left to right,
+  like the scribbles on my name. tapping again tucks it away. the note
+  floats, so it never pushes the work list around.
 
   the cup is an inline svg and the steam is three wisps drifting up on
   css loops. the "writing" is a clip-path sliding open on each line, a
@@ -53,41 +54,50 @@ const since = (day: string) => {
 }
 
 <script>
-  // tap the cup: write the note out, or tuck it away again
+  // tap the cup: write the note out, or tuck it away again. a tap
+  // anywhere else tucks it away too (on a phone it covers the first project)
   for (const aside of document.querySelectorAll<HTMLElement>('[data-brewing]')) {
     const button = aside.querySelector('button')!;
-    button.addEventListener('click', () => {
-      const open = aside.dataset.open !== 'true';
+    const set = (open: boolean) => {
       aside.dataset.open = String(open);
       button.setAttribute('aria-expanded', String(open));
+    };
+    button.addEventListener('click', () => set(aside.dataset.open !== 'true'));
+    document.addEventListener('pointerdown', (e) => {
+      if (aside.dataset.open === 'true' && !aside.contains(e.target as Node)) set(false);
     });
   }
 </script>
 
 <style>
   .brewing {
-    display: flex;
-    align-items: flex-end;
-    gap: 6px;
-    margin: 2.5rem 0 0;
-    max-width: 34rem;
+    position: relative;
+    flex: none;
     font-family: var(--font-hand);
     font-size: 1.25rem;
     line-height: 1.1;
     color: var(--color-frost);
-    transform: rotate(-1.5deg);
-    transform-origin: left center;
   }
 
+  /* the note floats to the cup's left, right-aligned against it */
   .brewing__note {
+    position: absolute;
+    right: calc(100% + 10px);
+    bottom: 6px;
+    width: max-content;
+    max-width: min(32rem, 70vw);
     margin: 0;
+    text-align: right;
+    transform: rotate(-1.5deg);
+    transform-origin: right center;
+    pointer-events: none;
   }
 
   /* the cup is the button: no chrome, a little lift to say "tap me" */
   .brewing__button {
     flex: none;
     padding: 2px;
-    margin: 0 0 -2px -2px;
+    margin: 0;
     border: 0;
     border-radius: 8px;
     background: none;
@@ -137,8 +147,8 @@ const since = (day: string) => {
 
   .brewing__cup {
     display: block;
-    width: 36px;
-    height: 36px;
+    width: 56px;
+    height: 56px;
     color: var(--color-mist);
     overflow: visible;
   }
@@ -175,9 +185,26 @@ const since = (day: string) => {
     }
   }
 
+  /* phones: no room beside "selected work", so the note drops below the cup */
   @media (max-width: 40rem) {
     .brewing {
       font-size: 1.125rem;
+    }
+    .brewing__note {
+      top: calc(100% + 4px);
+      right: 0;
+      bottom: auto;
+      max-width: calc(100vw - 2.5rem);
+      z-index: var(--z-pop);
+      padding: 8px 12px 10px;
+      border-radius: var(--radius-card);
+      background: var(--color-cobalt-raised);
+      transform: none;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    [data-open='true'] .brewing__note {
+      opacity: 1;
     }
   }
 </style>
