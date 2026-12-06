@@ -126,7 +126,8 @@ async function playedMinutes(db: D1Database, x: Range, withSteam: boolean): Prom
     // (both inside the range, so a range with no snapshot of its own never borrows another's)
     withSteam ? snapshot('SELECT MIN(day) AS day FROM steam_snapshots WHERE day >= ? AND day <= ?') : [],
     withSteam ? snapshot('SELECT MAX(day) AS day FROM steam_snapshots WHERE day >= ? AND day <= ?') : [],
-    sessionMinutesBetween(db, x.start, x.end),
+    // sessions failing (say, the table isn't there yet) still leaves steam's hours
+    sessionMinutesBetween(db, x.start, x.end).catch(() => []),
   ]);
   return mergeGames(start, end, sessions).reduce((sum, g) => sum + g.minutes, 0);
 }
