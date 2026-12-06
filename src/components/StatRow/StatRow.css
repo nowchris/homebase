@@ -240,15 +240,17 @@
   entrance plays that move from the centre outwards, a beat apart, so
   they burst out of the node and settle around it.
 */
+/* no z-index of its own, so its pieces layer against the marker:
+   tethers under the node (z 0 < the marker's 1), bubbles over everything */
 .stat-row__trio {
   position: absolute;
   inset: 0;
-  z-index: var(--z-pop);
   pointer-events: none;
 }
 
 .stat-row__tethers {
   position: absolute;
+  z-index: 0;
   left: var(--at);
   top: 50%;
   width: 1px;
@@ -271,6 +273,7 @@
 
 .stat-row__bubble {
   position: absolute;
+  z-index: var(--z-pop);
   left: var(--at);
   top: 50%;
   display: flex;

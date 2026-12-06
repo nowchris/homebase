@@ -50,7 +50,7 @@ export async function solvedTrio(db: D1Database, fromDay: string): Promise<Highl
         kicker: 'The Mini',
         title: clock(mini.score),
         sub: short(mini.day),
-        meta: detail(mini).usedAid ? 'with help' : 'no help',
+        meta: '',
         image: null,
         url: 'https://www.nytimes.com/crosswords/game/mini',
       });
