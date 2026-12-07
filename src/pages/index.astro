@@ -27,21 +27,19 @@ import { currentlyPlaying } from '../lib/now-playing-source';
 import { latestRated, nextVideo } from '../lib/intro';
 import { solvedTrio } from '../lib/solved-trio';
 import { currentBrew } from '../lib/brewing';
-import { publishedWrap } from '../lib/wrap';
 import Brewing from '../components/Brewing/Brewing.astro';
 
 export const prerender = false;
 
 // everything below is cached or a single row, so the page stays quick
 const windows = await getWindows(env);
-const [lastGame, initialNow, film, video, trio, brew, wrap] = await Promise.all([
+const [lastGame, initialNow, film, video, trio, brew] = await Promise.all([
   lastPlayed(env),
   currentlyPlaying().catch(() => null),
   latestRated(env.DB),
   nextVideo(env.DB),
   solvedTrio(env.DB),
   currentBrew(env.DB),
-  publishedWrap(env.DB),
 ]);
 
 // "Oct 7 – Dec 5"
@@ -90,7 +88,7 @@ const rows = stats.map((s) => {
   <section class="report">
     <!-- renders nothing: it polls now playing for the intro and the listened row -->
     <NowPlaying client:load />
-    <Intro client:load initialNow={initialNow} lastSeen={lastGame} film={film} video={video} wrap={wrap} />
+    <Intro client:load initialNow={initialNow} lastSeen={lastGame} film={film} video={video} />
     <header class="season" id="now">
       <p class="season__day">{short(windows.from)} – {short(windows.to)}</p>
       <h1 class="season__title">In the last <span class="season__name">{WINDOW_DAYS} days</span> I’ve…</h1>

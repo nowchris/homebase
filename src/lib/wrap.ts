@@ -1,7 +1,9 @@
 /*
-  how i'd build this: the newest wrap i published, as lines of pieces the
-  intro can draw. it stays up for SHOW_FOR_DAYS after publishing (long enough to
-  reach the next sunday's), then the live sentence takes back over.
+  how i'd build this: the newest wrap i published, as lines of pieces a
+  page can draw. it counts as current for SHOW_FOR_DAYS after publishing
+  (long enough to reach the next sunday's). nothing on the site shows it
+  yet: the intro stays the live sentence, and the wrap's spot is still
+  to be decided.
 */
 import { parseWrapLines, type WrapPart } from '../wrap/check';
 

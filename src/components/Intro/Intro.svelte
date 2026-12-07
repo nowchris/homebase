@@ -10,14 +10,6 @@
   legend for the rows below it. while something is playing right now,
   that word beats like the live markers do.
 
-  once i publish a weekly wrap (src/wrap), it moves in under the live
-  line: the week in superlatives, a few short lines written by haiku
-  from real numbers and checked against them. the live line keeps the
-  top (what i'm playing and listening to), and the film and video half
-  steps aside, since the week covers that. each wrap line gets a little
-  award ribbon in its stat's color, stamped on once as the page loads,
-  under a handwritten kicker in the same pink ink as the name's scribbles.
-
   from scratch: the same sentence built with template strings and
   innerHTML, re-run whenever the poll or the socket brings something new.
 -->
@@ -25,8 +17,6 @@
   import type { NowPlaying, Track } from '../../lib/now-playing';
   import type { LastSeen } from '../../lib/last-played';
   import type { NextVideo, RatedFilm } from '../../lib/intro';
-  import type { Wrap } from '../../lib/wrap';
-  import type { Kind, WrapPart } from '../../wrap/check';
   import { live } from '../../lib/live.svelte';
   import './Intro.css';
 
@@ -35,9 +25,8 @@
     lastSeen: LastSeen | null;     // newest steam game
     film: RatedFilm | null;
     video: NextVideo | null;
-    wrap: Wrap | null;             // the week's published wrap, if there is one
   }
-  let { initialNow, lastSeen, film, video, wrap }: Props = $props();
+  let { initialNow, lastSeen, film, video }: Props = $props();
 
   // song titles carry credits that make the sentence run long:
   // "Last Dance (Prod. GroovyRoom)" → "Last Dance". the link keeps the full title.
@@ -84,13 +73,6 @@
   const song = $derived(listening ? current : (picked ?? current));
   const artist = $derived(song ? song.track.artists[0] : '');
   const game = $derived(live.game);
-  // the kicker's date: "the week of Nov 30"
-  const weekOf = wrap
-    ? new Date(`${wrap.week}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
-    : '';
-  // a line's ribbon takes the color of the first thing it names
-  const ribbonKind = (line: WrapPart[]) =>
-    line.find((p): p is { fact: string; kind: Kind } => 'fact' in p)?.kind ?? 'none';
   const seen = $derived(live.ended ?? lastSeen);
 
   // "47 min", "1 hr 12 min", ticking every 30 seconds (shown in the invader's pill)
@@ -148,15 +130,6 @@
   {/if}
 {/snippet}
 
-{#snippet stars(rating: number)}
-  <span class="intro__stars" role="img" aria-label="{rating} out of 5 stars"
-    ><span aria-hidden="true">{'★'.repeat(Math.floor(rating))}</span>{#if rating % 1}<span
-        class="intro__half"
-        aria-hidden="true">★</span
-      >{/if}</span
-  >
-{/snippet}
-
 <p class="intro" aria-live="polite" use:fitFacts>
   {#if game}
     I’m currently playing {@render fact(game.name, null, 'played', true)}{#if song}{' '}and {@render music()}{/if}.
@@ -167,29 +140,13 @@
   {:else if song}
     {listening ? 'I’m' : 'I'} {@render music()}.
   {/if}
-  {#if !wrap && (film || video)}
+  {#if film || video}
     {#if film}I recently rated {@render fact(film.title, film.link, 'watched')}
-      {@render stars(film.rating)}{/if}{#if film && video}{' '}and{/if}{#if video}{film ? ' ' : 'I '}plan to watch a video from {@render fact(video.channel, video.link, 'saved')} next{/if}.
+      <span class="intro__stars" role="img" aria-label="{film.rating} out of 5 stars"
+        ><span aria-hidden="true">{'★'.repeat(Math.floor(film.rating))}</span>{#if film.rating % 1}<span
+            class="intro__half"
+            aria-hidden="true">★</span
+          >{/if}</span
+      >{/if}{#if film && video}{' '}and{/if}{#if video}{film ? ' ' : 'I '}plan to watch a video from {@render fact(video.channel, video.link, 'saved')} next{/if}.
   {/if}
 </p>
-
-{#if wrap}
-  <section class="week" aria-label="The week of {weekOf}, in superlatives">
-    <p class="week__kicker" aria-hidden="true">the week of {weekOf}, in superlatives
-      <svg class="week__arrow" viewBox="0 0 30 22"><path d="M2 4c9-1 16 3 18 14m0 0 3.5-5.5M20 18l-5.5-3.5" /></svg>
-    </p>
-    <ul class="week__lines">
-      {#each wrap.lines as line, i}
-        <li class="week__line" style="--i: {i}">
-          <svg class="week__ribbon" data-kind={ribbonKind(line)} viewBox="0 0 20 26" aria-hidden="true">
-            <path class="week__tails" d="M6 14 3 25l4-2.5 2.5 3L11 15M14 14l3 11-4-2.5-2.5 3L9 15" />
-            <circle cx="10" cy="9" r="8" />
-            <circle class="week__inner" cx="10" cy="9" r="4.5" />
-          </svg>
-          <span class="week__text">{#each line as part}{#if 'text' in part}{part.text}{:else if 'fact' in part}{@render
-                fact(part.fact, null, part.kind)}{:else}{@render stars(part.stars)}{/if}{/each}</span>
-        </li>
-      {/each}
-    </ul>
-  </section>
-{/if}
