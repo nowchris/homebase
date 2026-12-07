@@ -45,6 +45,10 @@
 
   let { stat, label, unit, value, percent = 0, prevAt = null, compare = '', trend = null, note = '', status = 'empty', delta = null, highlight = null, order = 0, lastSeen = null, trio = [] }: Props = $props();
 
+  // on phones the comparison leaves the row and rides in the card as a
+  // pill (it's one line too many there), worded a little shorter
+  const pill = $derived(compare.replace('vs the 60 days before', 'vs the 60 days prior'));
+
   const hasData = $derived(status !== 'empty' && value !== undefined);
   // the number's width and weight follow the bar, except with nothing to
   // compare against yet ("tracking since"), where it sits in the middle
@@ -185,6 +189,7 @@
   const GAP = 8; // px kept clear between bubbles, and around the node
   let spots: { x: number; y: number }[] = $state([]);
   let bubbleEls: HTMLElement[] = $state([]);
+  let pillEl: HTMLElement | undefined = $state();
 
   async function placeBubbles() {
     await tick(); // the bubbles exist now, so their real sizes can be read
@@ -212,13 +217,21 @@
     const overlaps = (a: ReturnType<typeof boxOf>, b: { l: number; r: number; t: number; b: number }) =>
       a.l < b.r + GAP && a.r > b.l - GAP && a.t < b.b + GAP && a.b > b.t - GAP;
     const node = { l: -nodeR, r: nodeR, t: -nodeR, b: nodeR };
+    // on phones the comparison pill hangs under the node: keep clear of it too.
+    // worked out from the css (left: --at, shifted back by --at of its width)
+    // rather than measured, since it's mid-animation right now
+    const pillW = pillEl?.offsetWidth ?? 0;
+    const pillBox = pillW
+      ? { l: -(percent / 100) * pillW, r: (1 - percent / 100) * pillW, t: nodeR + 9, b: nodeR + 9 + pillEl!.offsetHeight }
+      : null;
 
     // start close, then nudge each bubble outward until it covers neither the node nor another bubble
     for (let pass = 0; pass < 80; pass++) {
       let moved = false;
       for (let i = 0; i < trio.length; i++) {
         const box = boxOf(i);
-        const blocked = overlaps(box, node) || trio.some((_, j) => j < i && overlaps(box, boxOf(j)));
+        const blocked =
+          overlaps(box, node) || (pillBox && overlaps(box, pillBox)) || trio.some((_, j) => j < i && overlaps(box, boxOf(j)));
         if (blocked) {
           radii[i] += 4;
           moved = true;
@@ -433,6 +446,7 @@
         <span class="stat-row__card-title">{c.title}</span>
       {/if}
       <span class="stat-row__card-sub">{#if c.sub}<strong>{c.sub}</strong>{/if}{c.sub && c.meta ? ', ' : ''}{c.meta}</span>
+      {#if c === card && pill}<span class="stat-row__pill" data-trend={trend}>{pill}</span>{/if}
     </span>
     <button type="button" class="stat-row__close" aria-label="Close" onclick={close}>
       <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><path d="M2 2l8 8M10 2l-8 8" /></svg>
@@ -440,7 +454,7 @@
   </div>
 {/snippet}
 
-<li class="stat-row" data-stat={stat} data-status={status}>
+<li class="stat-row" data-stat={stat} data-status={status} data-pill={hasData && compare && (card || trio.length) ? '' : undefined}>
   <div class="stat-row__meta">
     <span>
       <span class="stat-row__label">{label}</span>
@@ -516,6 +530,7 @@
 
       {#if trio.length && open}
         <div id={cardId} class="stat-row__trio" style:--at="{percent}%" role="dialog" aria-label="Latest puzzles">
+          {#if pill}<span class="stat-row__pill stat-row__pill--under" data-trend={trend} bind:this={pillEl}>{pill}</span>{/if}
           <!-- the tethers: a line from the node to each bubble, drawn as they fly out -->
           <svg class="stat-row__tethers" aria-hidden="true">
             {#each spots as spot, i (i)}

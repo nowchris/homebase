@@ -625,3 +625,45 @@
   .stat-row__bars i { animation: none; transform: scaleY(0.7); }
   .stat-row__marker { transition: none; }
 }
+
+/*
+  phones: the "+24% vs the 60 days before" line leaves the row (one line
+  too many on a small screen) and shows as a pill inside the card instead.
+  under the puzzles' node there's no card, so the pill sits below the node,
+  shifted by the same percent as the node so it never runs off an end.
+  rows without a card keep their line. on wider screens, no pill.
+*/
+.stat-row__pill {
+  display: none;
+}
+
+@media (max-width: 40rem) {
+  .stat-row[data-pill] .stat-row__percent {
+    display: none;
+  }
+
+  .stat-row__pill {
+    display: inline-block;
+    align-self: flex-start;
+    margin-top: calc(var(--spacing) * 1.5);
+    padding: 0.2em 0.7em;
+    border-radius: var(--radius-pill);
+    background: var(--stat-color);
+    color: var(--color-cobalt-deep);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    font-stretch: 100%;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .stat-row__pill--under {
+    position: absolute;
+    z-index: var(--z-pop);
+    left: var(--at);
+    top: calc(50% + var(--stat-marker-size) / 2 + 0.6rem);
+    margin: 0;
+    transform: translateX(calc(var(--at) * -1));
+    animation: bubble-out 0.42s var(--ease-spring) backwards;
+  }
+}

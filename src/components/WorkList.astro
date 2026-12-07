@@ -83,10 +83,14 @@ const rows = projects.map((p, i) => {
     color: var(--color-frost);
   }
 
+  /*
+    every row switches at the same width: side by side (name left, about
+    right) on wide screens, stacked below. a grid rather than flex-wrap,
+    so a long name can't stack its row alone.
+  */
   .work__row {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: 1fr;
     align-items: baseline;
     gap: calc(var(--spacing) * 2) calc(var(--spacing) * 10);
     padding: calc(var(--spacing) * 5.5) 0;
@@ -111,8 +115,14 @@ const rows = projects.map((p, i) => {
   }
 
   .work__about {
-    flex: 0 1 25rem;
+    max-width: 25rem;
     color: var(--color-mist);
+  }
+
+  @media (min-width: 52rem) {
+    .work__row {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 25rem);
+    }
   }
 
   .work__stack {
