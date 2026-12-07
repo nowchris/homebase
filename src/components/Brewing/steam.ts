@@ -16,9 +16,10 @@
 
   scrolling pushes on it like moving the cup through still air: the
   threads lean back against the scroll, more the higher they are, and
-  settle when you stop. gust() is a breath from the right: everything
-  in the air is swept left and thins out, then new threads grow back from
-  the cup.
+  settle when you stop. gust() is a slow breath from the right: it swells
+  and fades over a few seconds, carrying everything in the air off to the
+  left (the top first, each thread at its own pace) and thinning it out,
+  then new threads grow back from the cup.
 
   it only runs while it's on screen and the tab is visible.
 
@@ -48,13 +49,15 @@ export interface Steam {
   stop(): void;
 }
 
-const GUST_LASTS = 3.6; // seconds for one breath to come and go
-const smooth = (t: number) => t * t * (3 - 2 * t);
 const RISE = 26; // px per second: slow, like steam, not a kettle
 const LIFE = 32; // seconds a point lasts (long enough to climb the canvas)
 const EMIT_EVERY = 0.09; // seconds between points on a thread
 const NEW_THREAD_EVERY = 2.2; // seconds between threads at full flow
 const THREAD_LASTS = [4, 8]; // seconds a thread keeps rising from the rim
+const GUST_LASTS = 3.6; // seconds for one breath to come and go
+
+// 0 → 1 with soft ends
+const smooth = (t: number) => t * t * (3 - 2 * t);
 
 export function startSteam(canvas: HTMLCanvasElement, rgb: string, options: SteamOptions = {}): Steam {
   const ctx = canvas.getContext('2d')!;
@@ -128,7 +131,7 @@ export function startSteam(canvas: HTMLCanvasElement, rgb: string, options: Stea
       Math.sin(h * 0.009 + clock * 0.3 + s.phase * 1.7) * (2 + 22 * k);
     // under the ceiling it billows: rolling down and back as it spreads,
     // thicker the further it's gone, like smoke curling under a shelf
-    const roll = pooled * (10 + 16 * Math.sin(spread * 0.025 + clock * 0.5 + s.phase)) * pooled;
+    const roll = pooled * pooled * (10 + 16 * Math.sin(spread * 0.025 + clock * 0.5 + s.phase));
     // a gust doesn't slide the steam over like a sheet: the top goes first,
     // each thread gets its own share, and it tumbles a little as it goes
     const share = 0.75 + 0.5 * Math.sin(s.phase * 5);

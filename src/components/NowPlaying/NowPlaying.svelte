@@ -6,8 +6,9 @@
   tab, or opening the listened card, asks once and starts a fresh 5
   minutes.
 
-  what it hears goes into the shared live store, and the listened row
-  shows it: "listening now" with the live marker, or "last played …".
+  what it hears goes into the shared live store, where the intro and the
+  listened row pick it up: "listening now" with the live marker, or
+  "last played …".
 
   from scratch you'd do the same with fetch + setInterval, writing into a
   plain object other code watches; svelte's $state is that object.

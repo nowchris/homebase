@@ -18,6 +18,7 @@
   import type { LastSeen } from '../../lib/last-played';
   import type { NextVideo, RatedFilm } from '../../lib/intro';
   import { live } from '../../lib/live.svelte';
+  import { duration } from '../../lib/format';
   import './Intro.css';
 
   interface Props {
@@ -75,53 +76,89 @@
   const game = $derived(live.game);
   const seen = $derived(live.ended ?? lastSeen);
 
-  // "47 min", "1 hr 12 min", ticking every 30 seconds (shown in the invader's pill)
+  // how long i've been in the game, for the invader's pill: "for 47 min",
+  // ticking every 30 seconds
   let clock = $state(Date.now());
   $effect(() => {
     if (!game?.startedAt) return;
     const t = setInterval(() => (clock = Date.now()), 30_000);
     return () => clearInterval(t);
   });
-  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-  const playingFor = $derived.by(() => {
-    if (!game?.startedAt) return '';
-    const minutes = Math.max(1, Math.round((clock - game.startedAt) / 60_000));
-    const h = Math.floor(minutes / 60);
-    const m = minutes % 60;
-    if (!h) return `${m} min`;
-    return m ? `${h} hr ${m} min` : plural(h, 'hour');
-  });
+  const playingFor = $derived(game?.startedAt ? duration((clock - game.startedAt) / 60_000) : '');
+
+  // the space invader's two frames, an 11 × 8 pixel grid each
+  const INVADER = [
+    'M2 0h1v1h-1zM8 0h1v1h-1zM3 1h1v1h-1zM7 1h1v1h-1zM2 2h7v1h-7zM1 3h2v1h-2zM4 3h3v1h-3zM8 3h2v1h-2zM0 4h11v1h-11zM0 5h1v1h-1zM2 5h7v1h-7zM10 5h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM3 7h2v1h-2zM6 7h2v1h-2z',
+    'M2 0h1v1h-1zM8 0h1v1h-1zM0 1h1v1h-1zM3 1h1v1h-1zM7 1h1v1h-1zM10 1h1v1h-1zM0 2h1v1h-1zM2 2h7v1h-7zM10 2h1v1h-1zM0 3h3v1h-3zM4 3h3v1h-3zM8 3h3v1h-3zM0 4h11v1h-11zM1 5h9v1h-9zM2 6h1v1h-1zM8 6h1v1h-1zM1 7h1v1h-1zM9 7h1v1h-1z',
+  ];
 </script>
+
+<!--
+  a note on the markup: svelte keeps a single space wherever there's
+  whitespace between two tags, but drops it at the start and end of a
+  block. so each version of the sentence is its own branch, spaces and
+  all, and a fact and its sprite are written touching. the sprites
+  themselves are inline-flex boxes, which ignore the whitespace between
+  their children, so the tags inside them can sit on their own lines.
+-->
 
 <!-- a fact and its live sprite never wrap apart, and a fact stays on one
      line unless it's too wide to fit anywhere (fitFacts decides) -->
 {#snippet fact(text: string, href: string | null | undefined, kind: string, isLive = false)}
-  <span class="intro__group">{#if href}<a class="intro__fact" class:is-live={isLive} data-kind={kind} {href} target="_blank" rel="noopener">{text}</a
-    >{:else}<span class="intro__fact" class:is-live={isLive} data-kind={kind}>{text}</span
-    >{/if}{#if isLive && kind === 'listened'}{@render equalizer()}{:else if isLive && kind === 'played'}{@render invader()}{/if}</span
-  >
+  <span class="intro__group">{@render word(text, href, kind, isLive)}{@render sprite(kind, isLive)}</span>
+{/snippet}
+
+{#snippet word(text: string, href: string | null | undefined, kind: string, isLive: boolean)}
+  {#if href}
+    <a class="intro__fact" class:is-live={isLive} data-kind={kind} {href} target="_blank" rel="noopener">{text}</a>
+  {:else}
+    <span class="intro__fact" class:is-live={isLive} data-kind={kind}>{text}</span>
+  {/if}
 {/snippet}
 
 <!-- live sprites: a tiny equalizer after the song that's playing, and a
      space invader marching after the game i'm in. each opens a small pill
      on hover, or on focus/tap (tabindex makes it reachable on a phone) -->
-{#snippet equalizer()}
-  <!-- svelte-ignore a11y_no_noninteractive_tabindex (focusable on purpose: a tap or tab opens its pill) -->
-  <span class="intro__live" tabindex="0" role="img" aria-label="Listening right now, via stats.fm"
-    ><span class="intro__sprite intro__eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span
-    ><span class="intro__pill" aria-hidden="true"><strong>Listening right now</strong>via stats.fm</span
-  ></span>
+{#snippet sprite(kind: string, isLive: boolean)}
+  {#if isLive && kind === 'listened'}
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex (focusable on purpose: a tap or tab opens its pill) -->
+    <span class="intro__live" tabindex="0" role="img" aria-label="Listening right now, via stats.fm">
+      <span class="intro__sprite intro__eq" aria-hidden="true">
+        <i></i>
+        <i></i>
+        <i></i>
+        <i></i>
+      </span>
+      <span class="intro__pill" aria-hidden="true">
+        <strong>Listening right now</strong>
+        via stats.fm
+      </span>
+    </span>
+  {:else if isLive && kind === 'played'}
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex (focusable on purpose: a tap or tab opens its pill) -->
+    <span
+      class="intro__live"
+      tabindex="0"
+      role="img"
+      aria-label="I’m literally playing right now{playingFor ? `, for ${playingFor}` : ''}, according to Discord"
+    >
+      <svg class="intro__sprite intro__invader" viewBox="0 0 11 8" aria-hidden="true">
+        <path class="intro__invader-a" d={INVADER[0]} />
+        <path class="intro__invader-b" d={INVADER[1]} />
+      </svg>
+      <span class="intro__pill" aria-hidden="true">
+        <strong>I’m literally playing right now</strong>
+        {playingFor ? `for ${playingFor}, ` : ''}according to Discord
+      </span>
+    </span>
+  {/if}
 {/snippet}
 
-{#snippet invader()}
-  <!-- svelte-ignore a11y_no_noninteractive_tabindex (focusable on purpose: a tap or tab opens its pill) -->
-  <span class="intro__live" tabindex="0" role="img" aria-label="I’m literally playing right now{playingFor ? `, for ${playingFor}` : ''}, according to Discord"
-    ><svg class="intro__sprite intro__invader" viewBox="0 0 11 8" aria-hidden="true"
-      ><path class="intro__invader-a" d="M2 0h1v1h-1zM8 0h1v1h-1zM3 1h1v1h-1zM7 1h1v1h-1zM2 2h7v1h-7zM1 3h2v1h-2zM4 3h3v1h-3zM8 3h2v1h-2zM0 4h11v1h-11zM0 5h1v1h-1zM2 5h7v1h-7zM10 5h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM3 7h2v1h-2zM6 7h2v1h-2z" /><path class="intro__invader-b" d="M2 0h1v1h-1zM8 0h1v1h-1zM0 1h1v1h-1zM3 1h1v1h-1zM7 1h1v1h-1zM10 1h1v1h-1zM0 2h1v1h-1zM2 2h7v1h-7zM10 2h1v1h-1zM0 3h3v1h-3zM4 3h3v1h-3zM8 3h3v1h-3zM0 4h11v1h-11zM1 5h9v1h-9zM2 6h1v1h-1zM8 6h1v1h-1zM1 7h1v1h-1zM9 7h1v1h-1z" /></svg
-    ><span class="intro__pill" aria-hidden="true"
-      ><strong>I’m literally playing right now</strong>{playingFor ? `for ${playingFor}, ` : ''}according to Discord</span
-    ></span
-  >
+<!-- "★★★" and, for a half star, the left half of one more -->
+{#snippet stars(rating: number)}
+  <span class="intro__stars" role="img" aria-label="{rating} out of 5 stars">
+    <span aria-hidden="true">{'★'.repeat(Math.floor(rating))}{#if rating % 1}<span class="intro__half">★</span>{/if}</span>
+  </span>
 {/snippet}
 
 {#snippet music()}
@@ -133,22 +170,25 @@
 {/snippet}
 
 <p class="intro" aria-live="polite" use:fitFacts>
-  {#if game}
-    I’m currently playing {@render fact(game.name, null, 'played', true)}{#if song}{' '}and {@render music()}{/if}.
+  {#if game && song}
+    I’m currently playing {@render fact(game.name, null, 'played', true)} and {@render music()}.
+  {:else if game}
+    I’m currently playing {@render fact(game.name, null, 'played', true)}.
+  {:else if seen && song && listening}
+    I was last seen playing {@render fact(seen.name, seen.url, 'played')} and I’m {@render music()} right now.
   {:else if seen && song}
-    I was last seen playing {@render fact(seen.name, seen.url, 'played')} and {#if listening}I’m{' '}{/if}{@render music()}{#if listening}{' '}right now{/if}.
+    I was last seen playing {@render fact(seen.name, seen.url, 'played')} and {@render music()}.
   {:else if seen}
     I was last seen playing {@render fact(seen.name, seen.url, 'played')}.
   {:else if song}
     {listening ? 'I’m' : 'I'} {@render music()}.
   {/if}
-  {#if film || video}
-    {#if film}I recently rated {@render fact(film.title, film.link, 'watched')}
-      <span class="intro__stars" role="img" aria-label="{film.rating} out of 5 stars"
-        ><span aria-hidden="true">{'★'.repeat(Math.floor(film.rating))}</span>{#if film.rating % 1}<span
-            class="intro__half"
-            aria-hidden="true">★</span
-          >{/if}</span
-      >{/if}{#if film && video}{' '}and{/if}{#if video}{film ? ' ' : 'I '}plan to watch a video from {@render fact(video.channel, video.link, 'saved')} next{/if}.
+  {#if film && video}
+    I recently rated {@render fact(film.title, film.link, 'watched')} {@render stars(film.rating)} and plan to watch a video from
+    {@render fact(video.channel, video.link, 'saved')} next.
+  {:else if film}
+    I recently rated {@render fact(film.title, film.link, 'watched')} {@render stars(film.rating)}.
+  {:else if video}
+    I plan to watch a video from {@render fact(video.channel, video.link, 'saved')} next.
   {/if}
 </p>

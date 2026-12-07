@@ -10,8 +10,9 @@
   counted twice.
 */
 import type { Collector } from '../../collectors';
+import { dailyAt } from '../../collectors/schedule';
 import { upsertSummary } from '../../collectors/summary';
-import { easternTime, monthKey, previousMonth } from '../../lib/months';
+import { monthKey, previousMonth } from '../../lib/months';
 import { LETTERBOXD_USER, RUN_HOUR, RUN_MINUTE, TIMEOUT_MS } from './knobs';
 import { parseFeed } from './rss';
 import { summarizeWatched, type Watch } from './summarize';
@@ -31,10 +32,7 @@ async function resummarizeWatched(db: D1Database, months: string[]) {
 
 export const watched: Collector = {
   name: 'watched',
-  due: (now) => {
-    const { hour, minute } = easternTime(now);
-    return hour === RUN_HOUR && minute === RUN_MINUTE;
-  },
+  due: dailyAt(RUN_HOUR, RUN_MINUTE),
   async run(env, tick) {
     const res = await fetch(`https://letterboxd.com/${LETTERBOXD_USER}/rss/`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
     if (!res.ok) throw new Error(`letterboxd rss answered ${res.status}`);

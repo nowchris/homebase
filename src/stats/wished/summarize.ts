@@ -5,6 +5,7 @@
   flyover card shows the newest add.
 */
 import type { Summary } from '../../collectors/summary';
+import { shortDate } from '../../lib/format';
 import { headerImage } from '../../lib/steam';
 
 export interface WishlistRow {
@@ -25,7 +26,7 @@ export function summarizeWished(adds: WishlistRow[], wishlistUrl: string | null 
       ? {
           kicker: 'Newest wishlist add',
           title: newest.name ?? 'A game on Steam',
-          sub: `Added ${new Date(newest.added_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/New_York' })}`,
+          sub: `Added ${shortDate(newest.added_at)}`,
           meta: 'Steam wishlist',
           image: newest.image ?? headerImage(newest.appid),
           url: wishlistUrl,

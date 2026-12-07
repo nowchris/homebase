@@ -9,20 +9,22 @@
     and only the parts that use it re-render.
 
     layout, top to bottom: label + note | "+24% vs the 60 days before"
-    (on phones that rides in the card as a pill instead), then the big stat (with a "+N" for the last 24 hours), then the
-    bar. the marker at the end of the bar opens the highlight card.
-    the size of the big stat is set by the parent list (see StatList.svelte);
-    its width and weight come from `percent`, bounce.ts animates it in and
-    tick.ts counts it up.
+    (on phones that rides in the card as a pill instead), then the big
+    stat (with a "+N" for the last 24 hours), then the bar. the marker at
+    the end of the bar opens the highlight card. the size of the big stat
+    is set by the parent list (see StatList.svelte); its width and weight
+    come from `percent`, bounce.ts animates it in and tick.ts counts it up.
   */
   import { onMount, tick, untrack } from 'svelte';
   import type { StatKey } from '../../stats';
   import type { Highlight } from '../../lib/summaries';
   import { bounceIn, paint } from '../../lib/motion/bounce';
+  import { prefersCalm, rand } from '../../lib/motion/calm';
   import { tickNow, tickUp } from '../../lib/motion/tick';
-  import { icons } from './icons';
+  import { duration } from '../../lib/format';
   import { live } from '../../lib/live.svelte';
   import type { LastSeen } from '../../lib/last-played';
+  import { icons } from './icons';
   import './StatRow.css';
 
   interface Props {
@@ -43,7 +45,35 @@
     trio?: Highlight[];             // solved only: three bubbles instead of one card
   }
 
-  let { stat, label, unit, value, percent = 0, prevAt = null, compare = '', trend = null, note = '', status = 'empty', delta = null, highlight = null, order = 0, lastSeen = null, trio = [] }: Props = $props();
+  let {
+    stat,
+    label,
+    unit,
+    value,
+    percent = 0,
+    prevAt = null,
+    compare = '',
+    trend = null,
+    note = '',
+    status = 'empty',
+    delta = null,
+    highlight = null,
+    order = 0,
+    lastSeen = null,
+    trio = [],
+  }: Props = $props();
+
+  // the pieces the script measures and animates
+  let valueEl: HTMLElement;
+  let barEl: HTMLElement;
+  let markerEl: HTMLElement | undefined = $state();
+  let popEl: HTMLElement | undefined = $state();
+  let cardEl: HTMLElement | undefined = $state();
+  let pillEl: HTMLElement | undefined = $state();
+  let bubbleEls: HTMLElement[] = $state([]);
+
+  // whether the marker's card (or the solved row's bubbles) is open
+  let open = $state(false);
 
   // on phones the comparison leaves the row and rides in the card as a
   // pill (it's one line too many there), worded a little shorter
@@ -87,11 +117,7 @@
     const t = setInterval(() => (clock = Date.now()), 30_000);
     return () => clearInterval(t);
   });
-  const playingFor = $derived.by(() => {
-    if (!liveGame?.startedAt) return '';
-    const minutes = Math.max(1, Math.round((clock - liveGame.startedAt) / 60_000));
-    return minutes < 60 ? `for ${minutes} min` : `for ${Math.floor(minutes / 60)} hr ${minutes % 60} min`;
-  });
+  const playingFor = $derived(liveGame?.startedAt ? `for ${duration((clock - liveGame.startedAt) / 60_000)}` : '');
   const isLive = $derived(liveTrack !== null || liveGame !== null);
 
   function ago(iso: string, now: number) {
@@ -182,18 +208,16 @@
     the solved row's three bubbles: they fly out of the marker and settle
     around it on an arc, like moons, each tied back to it by a thin line.
     each starts close to the node and is nudged outward only as far as it
-    takes not to cover the node or another bubble, so they hug it. the arc points wherever
-    there's room: straight up mid-bar, up and to the left near the right
-    end, up and right near the left end. on a phone there's no room to
-    fan out, so they stack in a column above the marker instead. sizes are
-    measured when it opens, and every spot is kept on screen.
+    takes not to cover the node, another bubble or (on phones) the pill
+    under the node, so they hug it. the arc points wherever there's room:
+    straight up mid-bar, up and to the left near the right end, up and
+    right near the left end. sizes are measured when it opens, and every
+    spot is kept on screen.
   */
   const NEAR = 70; // px: where each bubble starts, centre to centre with the node
   const SPREAD = 70; // degrees between neighbouring bubbles
   const GAP = 8; // px kept clear between bubbles, and around the node
   let spots: { x: number; y: number }[] = $state([]);
-  let bubbleEls: HTMLElement[] = $state([]);
-  let pillEl: HTMLElement | undefined = $state();
 
   async function placeBubbles() {
     await tick(); // the bubbles exist now, so their real sizes can be read
@@ -250,10 +274,6 @@
     if (open && trio.length) untrack(placeBubbles);
   });
 
-  let valueEl: HTMLElement;
-  let popEl: HTMLElement | undefined = $state();
-  let cardEl: HTMLElement | undefined = $state();
-
   /*
     the card's notch sits over the marker. css gets it right while the card
     can line up with the marker, but on a phone a mid-bar card is pushed
@@ -274,9 +294,7 @@
     addEventListener('resize', place);
     return () => removeEventListener('resize', place);
   });
-  let barEl: HTMLElement;
-  let markerEl: HTMLElement | undefined = $state();
-  let open = $state(false);
+
   // opening the listened card wakes the now playing poller if it went quiet
   $effect(() => {
     if (open && stat === 'listened') untrack(() => live.wake++);
@@ -317,10 +335,9 @@
   type Note = { id: number; dx: number; dy: number; tilt: number; dur: number; size: number; pair: boolean };
   let notes: Note[] = $state([]);
   let noteId = 0;
-  const rand = (min: number, max: number) => min + Math.random() * (max - min);
 
   $effect(() => {
-    if (!liveTrack || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!liveTrack || prefersCalm()) return;
     let timer: ReturnType<typeof setTimeout>;
     const spawn = () => {
       // anywhere in the upper arc, from just below left to just below right
@@ -373,7 +390,7 @@
   }
 
   $effect(() => {
-    if (!liveGame || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!liveGame || prefersCalm()) return;
     let timer: ReturnType<typeof setTimeout>;
     const later = (ms: number, fn: () => void) => (timer = setTimeout(fn, ms));
 
@@ -480,7 +497,10 @@
     </span>
     {#if hasData}
       <!-- floats up and fades as the number counts; hidden until then -->
-      <span class="stat-row__pop" bind:this={popEl} aria-hidden="true"><svg class="stat-row__plus" viewBox="0 0 10 10"><path d="M5 1.5v7M1.5 5h7" /></svg>{popText.toLocaleString('en-US')}</span>
+      <span class="stat-row__pop" bind:this={popEl} aria-hidden="true">
+        <svg class="stat-row__plus" viewBox="0 0 10 10"><path d="M5 1.5v7M1.5 5h7" /></svg>
+        {popText.toLocaleString('en-US')}
+      </span>
       {#if gained > 0}<span class="sr-only">, {gained.toLocaleString('en-US')} in the last day</span>{/if}
     {/if}
   </div>
@@ -583,5 +603,4 @@
       {/if}
     {/if}
   </div>
-
 </li>

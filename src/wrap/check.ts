@@ -5,8 +5,8 @@
     My music mood was [[listened|hyperpop]].
     I gave [[watched|Hokum]] [[stars|4.5]].
 
-  and this file turns that into pieces the intro can draw (a fact in its
-  stat's color, stars, plain words), then checks it:
+  and this file turns that into pieces (a named fact, stars, plain
+  words), then checks it:
 
   - every marked name has to appear in the week's facts
   - every number has to appear in the facts too ("14", "3 hr 10 min")
@@ -18,11 +18,11 @@
 
   from scratch: a tiny parser for one kind of markup, plus a list of rules.
 */
-import { MAX_LENGTH, MIN_LENGTH } from './knobs';
+import { LINE_SLACK, MAX_LENGTH, MAX_LINE, MIN_LENGTH } from './knobs';
 import type { WeekFacts } from './facts';
 
 const KINDS = ['listened', 'watched', 'played', 'solved', 'saved', 'wished', 'brewed'] as const;
-export type Kind = (typeof KINDS)[number];
+type Kind = (typeof KINDS)[number];
 
 export type WrapPart = { text: string } | { fact: string; kind: Kind } | { stars: number };
 
@@ -61,22 +61,22 @@ export function checkWrap(sentence: string, facts: WeekFacts): string[] {
   if (lines.length < 2 || lines.length > 4) problems.push(`Write two to four lines, not ${lines.length}.`);
   for (const line of lines) {
     const length = plainText(parseWrap(line)).length;
-    if (length > 100) problems.push(`A line is ${length} characters; keep each under 90.`);
+    if (length > MAX_LINE + LINE_SLACK) problems.push(`A line is ${length} characters; keep each under ${MAX_LINE}.`);
   }
   if (!/\bI\b|\bI’|\bI'|\bmy\b/i.test(plain)) problems.push('Write it in first person, with "I" or "my".');
   if (/\p{Extended_Pictographic}/u.test(sentence)) problems.push('No emoji.');
-  if (/[*_#`]|\[\[|\]\]/.test(parts.filter((p) => 'text' in p).map((p) => (p as { text: string }).text).join('')))
-    problems.push('Only use the [[kind|name]] marks, no other formatting, and close every mark.');
+  const words = parts.flatMap((p) => ('text' in p ? [p.text] : [])).join('');
+  if (/[*_#`]|\[\[|\]\]/.test(words)) problems.push('Only use the [[kind|name]] marks, no other formatting, and close every mark.');
 
-  const facts_ = parts.filter((p) => 'fact' in p) as { fact: string; kind: string }[];
-  if (facts_.length < 2) problems.push('Mark at least two named things with [[kind|name]].');
-  for (const f of facts_) {
+  const named = parts.flatMap((p) => ('fact' in p ? [p] : []));
+  if (named.length < 2) problems.push('Mark at least two named things with [[kind|name]].');
+  for (const f of named) {
     if (!(KINDS as readonly string[]).includes(f.kind)) problems.push(`"${f.kind}" isn't a kind; use one of ${KINDS.join(', ')}.`);
     if (!known.includes(norm(f.fact))) problems.push(`"${f.fact}" isn't in the facts.`);
   }
 
-  for (const s of parts.filter((p) => 'stars' in p) as { stars: number }[]) {
-    if (!facts.films.some((film) => film.stars === s.stars)) problems.push(`No film this week got ${s.stars} stars.`);
+  for (const p of parts) {
+    if ('stars' in p && !facts.films.some((film) => film.stars === p.stars)) problems.push(`No film this week got ${p.stars} stars.`);
   }
 
   // every number has to come from the facts, written the way they write it

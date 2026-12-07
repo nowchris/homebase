@@ -17,8 +17,15 @@
   reconnect. no library.
 */
 import { live } from '../live.svelte';
-import { gameFrom } from './game';
+import { gameFrom, type Activity } from './game';
 import { DISCORD_USER_ID, RETRY_FIRST_MS, RETRY_MAX_MS, SOCKET_URL } from './knobs';
+
+// what lanyard sends: op 1 carries the heartbeat interval, op 0 the presence
+interface Message {
+  op: number;
+  t?: string;
+  d?: { heartbeat_interval?: number; activities?: Activity[] };
+}
 
 export function watchPresence(): () => void {
   let ws: WebSocket | null = null;
@@ -32,8 +39,8 @@ export function watchPresence(): () => void {
     ws = new WebSocket(SOCKET_URL);
 
     ws.onmessage = (e) => {
-      const msg = JSON.parse(e.data as string) as { op: number; t?: string; d?: any };
-      if (msg.op === 1) {
+      const msg = JSON.parse(e.data as string) as Message;
+      if (msg.op === 1 && msg.d?.heartbeat_interval) {
         heartbeat = setInterval(() => ws?.send(JSON.stringify({ op: 3 })), msg.d.heartbeat_interval);
         ws?.send(JSON.stringify({ op: 2, d: { subscribe_to_id: DISCORD_USER_ID } }));
       } else if (msg.op === 0 && (msg.t === 'INIT_STATE' || msg.t === 'PRESENCE_UPDATE')) {

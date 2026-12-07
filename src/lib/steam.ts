@@ -4,6 +4,8 @@
   secrets store; a secrets store binding hands them over with .get(), so
   they're never in the code or the repo.
 */
+import { getJson } from './http';
+
 const API = 'https://api.steampowered.com';
 const TIMEOUT_MS = 10_000;
 
@@ -22,9 +24,7 @@ export async function steamCredentials(env: Env) {
 export async function getOwnedGames(env: Env): Promise<OwnedGame[]> {
   const { key, steamid } = await steamCredentials(env);
   const url = `${API}/IPlayerService/GetOwnedGames/v1/?key=${key}&steamid=${steamid}&include_appinfo=1&include_played_free_games=1`;
-  const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-  if (!res.ok) throw new Error(`steam owned games answered ${res.status}`);
-  const json = (await res.json()) as { response: { games?: OwnedGame[] } };
+  const json = await getJson<{ response: { games?: OwnedGame[] } }>(url, 'steam owned games', TIMEOUT_MS);
   return json.response.games ?? [];
 }
 
@@ -36,22 +36,20 @@ export interface WishlistItem {
 export async function getWishlist(env: Env): Promise<WishlistItem[]> {
   const { key, steamid } = await steamCredentials(env);
   const url = `${API}/IWishlistService/GetWishlist/v1/?key=${key}&steamid=${steamid}`;
-  const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-  if (!res.ok) throw new Error(`steam wishlist answered ${res.status}`);
-  const json = (await res.json()) as { response: { items?: WishlistItem[] } };
+  const json = await getJson<{ response: { items?: WishlistItem[] } }>(url, 'steam wishlist', TIMEOUT_MS);
   return json.response.items ?? [];
 }
 
 // the store's name and banner art for a game; one request per game, so only
 // call it for games that need it. the banner url has to come from here:
 // newer games keep their art under a hashed path that can't be guessed.
+// throws when the store doesn't answer, null when it doesn't know the game
 export async function getAppDetails(appid: number): Promise<{ name: string; image: string | null } | null> {
-  const res = await fetch(`https://store.steampowered.com/api/appdetails?appids=${appid}&filters=basic`, {
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  });
-  const text = await res.text();
-  if (!res.ok) return null;
-  const json = JSON.parse(text) as Record<string, { success: boolean; data?: { name: string; header_image?: string } }>;
+  const json = await getJson<Record<string, { success: boolean; data?: { name: string; header_image?: string } }>>(
+    `https://store.steampowered.com/api/appdetails?appids=${appid}&filters=basic`,
+    'steam store',
+    TIMEOUT_MS
+  );
   const data = json[appid]?.data;
   return data ? { name: data.name, image: data.header_image ?? null } : null;
 }

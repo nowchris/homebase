@@ -19,9 +19,10 @@
   the 60-day rows use, narrowed to seven days.
 */
 import { addDays, easternDay, startOfDay } from '../lib/months';
-import { mergeGames, type Snapshot } from '../stats/played/summarize';
-import { sessionMinutesBetween } from '../stats/played/collector';
-import { STATSFM_API, STATSFM_USER } from '../stats/listened/knobs';
+import { clock, duration, shortDay } from '../lib/format';
+import { getJson } from '../lib/http';
+import { statsfm } from '../lib/statsfm';
+import { gamesBetween } from '../stats/played/between';
 
 export interface WeekFacts {
   week: string; // "Nov 30 – Dec 6"
@@ -56,26 +57,11 @@ function weekStart(now: Date): string {
   return addDays(today, -((weekday + 6) % 7));
 }
 
-const short = (day: string) =>
-  new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-
-// 47 → "47 min", 190 → "3 hr 10 min"
-const duration = (minutes: number) => {
-  const m = Math.round(minutes);
-  const h = Math.floor(m / 60);
-  return h ? `${h} hr${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`;
-};
+// 380 → "6.3 hours"
 const hours = (minutes: number) => {
-  const h = Math.round(minutes / 6) / 10; // one decimal
+  const h = Math.round(minutes / 6) / 10;
   return `${h} ${h === 1 ? 'hour' : 'hours'}`;
 };
-const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-
-async function statsfm<T>(path: string): Promise<T> {
-  const res = await fetch(`${STATSFM_API}/users/${STATSFM_USER}${path}`, { signal: AbortSignal.timeout(5000) });
-  if (!res.ok) throw new Error(`stats.fm ${path.split('?')[0]} answered ${res.status}`);
-  return res.json() as Promise<T>;
-}
 
 async function listening(start: Date, end: Date, lastStart: Date) {
   const range = (a: Date, b: Date) => `after=${a.getTime()}&before=${b.getTime()}`;
@@ -108,10 +94,10 @@ async function listening(start: Date, end: Date, lastStart: Date) {
 // steam's store search (null when nothing matches closely enough)
 async function findAppid(name: string): Promise<number | null> {
   try {
-    const res = await fetch(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(name)}&cc=us&l=en`, {
-      signal: AbortSignal.timeout(5000),
-    });
-    const body = (await res.json()) as { items?: { id: number; name: string }[] };
+    const body = await getJson<{ items?: { id: number; name: string }[] }>(
+      `https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(name)}&cc=us&l=en`,
+      'steam store search'
+    );
     const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
     return body.items?.find((i) => plain(i.name) === plain(name))?.id ?? null;
   } catch {
@@ -125,8 +111,10 @@ async function gameTags(game: { name: string; appid: number | null }): Promise<s
   const appid = game.appid ?? (await findAppid(game.name));
   if (!appid) return [];
   try {
-    const res = await fetch(`https://steamspy.com/api.php?request=appdetails&appid=${appid}`, { signal: AbortSignal.timeout(5000) });
-    const body = (await res.json()) as { tags?: Record<string, number> | unknown[] };
+    const body = await getJson<{ tags?: Record<string, number> | unknown[] }>(
+      `https://steamspy.com/api.php?request=appdetails&appid=${appid}`,
+      'steamspy'
+    );
     if (!body.tags || Array.isArray(body.tags)) return [];
     return Object.entries(body.tags)
       .sort((a, b) => b[1] - a[1])
@@ -135,20 +123,6 @@ async function gameTags(game: { name: string; appid: number | null }): Promise<s
   } catch {
     return [];
   }
-}
-
-async function playedMinutes(db: D1Database, startDay: string, endDay: string, start: Date, end: Date) {
-  const snap = async (sql: string) => {
-    const row = await db.prepare(sql).bind(startDay, endDay).first<{ day: string | null }>();
-    if (!row?.day) return [] as Snapshot[];
-    return (await db.prepare('SELECT * FROM steam_snapshots WHERE day = ?').bind(row.day).all<Snapshot>()).results;
-  };
-  const [first, last, sessions] = await Promise.all([
-    snap('SELECT MIN(day) AS day FROM steam_snapshots WHERE day >= ? AND day <= ?'),
-    snap('SELECT MAX(day) AS day FROM steam_snapshots WHERE day >= ? AND day <= ?'),
-    sessionMinutesBetween(db, start, end).catch(() => []),
-  ]);
-  return mergeGames(first, last, sessions);
 }
 
 export async function gatherWeek(env: Env, now: Date): Promise<{ monday: string; facts: WeekFacts }> {
@@ -166,8 +140,8 @@ export async function gatherWeek(env: Env, now: Date): Promise<{ monday: string;
       .prepare('SELECT title, rating, rewatch FROM film_watches WHERE watched_date >= ? AND watched_date <= ? ORDER BY watched_date')
       .bind(monday, today)
       .all<{ title: string; rating: number | null; rewatch: number }>(),
-    playedMinutes(db, monday, nextDay, start, now),
-    playedMinutes(db, addDays(monday, -7), monday, lastStart, start),
+    gamesBetween(db, { start, end: now, startDay: monday, endDay: nextDay }),
+    gamesBetween(db, { start: lastStart, end: start, startDay: addDays(monday, -7), endDay: monday }),
     db
       .prepare(
         `SELECT game, started_at, COALESCE(ended_at, last_seen_at) AS ended_at FROM play_sessions
@@ -207,7 +181,7 @@ export async function gatherWeek(env: Env, now: Date): Promise<{ monday: string;
   return {
     monday,
     facts: {
-      week: `${short(monday)} – ${short(today)}`,
+      week: `${shortDay(monday)} – ${shortDay(today)}`,
       listening: music,
       films: films.results.map((f) => ({ title: f.title, stars: f.rating, rewatch: Boolean(f.rewatch) })),
       games: {

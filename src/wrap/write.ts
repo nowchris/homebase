@@ -1,7 +1,8 @@
 /*
   how i'd build this: one request to haiku with the week's facts, asking
-  for a few short lines in my voice, one superlative each. the answer has to come back through
-  a tool with one field, so it's always json and never chatty. then
+  for a few short lines in my voice, one superlative each. the answer has
+  to come back through a tool with one field, so it's always json and
+  never chatty. then
   check.ts goes over it; if anything's off, haiku gets the problems and
   tries again (up to ATTEMPTS), and if it still can't, nothing is saved.
 
@@ -9,10 +10,10 @@
 */
 import { checkWrap } from './check';
 import type { WeekFacts } from './facts';
-import { ATTEMPTS, MAX_LENGTH, MODEL } from './knobs';
+import { ATTEMPTS, MAX_LENGTH, MAX_LINE, MODEL } from './knobs';
 
 const SYSTEM = `You write "the week in superlatives" for Chris Snow's personal website, as Chris, in first person. It shows as a short stack of lines under his live status, each line like an award.
-Don't list what happened. Characterize it: what the week felt like, its mood, its obsessions. Write two to four lines, each one short "I" or "my" statement (under 90 characters), like:
+Don't list what happened. Characterize it: what the week felt like, its mood, its obsessions. Write two to four lines, each one short "I" or "my" statement (under ${MAX_LINE} characters), like:
 - "My music mood was hyperpop."
 - "I sank hours into asymmetrical horror."
 - "I couldn't stop playing one song."
@@ -51,7 +52,7 @@ const TOOL = {
 };
 
 interface Reply {
-  content: { type: string; name?: string; input?: { lines?: unknown } }[];
+  content: { type: string; id?: string; name?: string; input?: { lines?: unknown } }[];
 }
 
 export async function writeWrap(env: Env, facts: WeekFacts): Promise<string> {
@@ -93,7 +94,7 @@ export async function writeWrap(env: Env, facts: WeekFacts): Promise<string> {
         content: [
           {
             type: 'tool_result',
-            tool_use_id: (call as { id?: string } | undefined)?.id ?? '',
+            tool_use_id: call?.id ?? '',
             is_error: true,
             content: `That doesn't check out:\n- ${lastProblems.join('\n- ')}\nWrite it again.`,
           },

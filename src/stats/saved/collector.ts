@@ -8,8 +8,9 @@
   ask, keep the results, follow the token until there isn't one.
 */
 import type { Collector } from '../../collectors';
+import { dailyAt } from '../../collectors/schedule';
 import { upsertSummary } from '../../collectors/summary';
-import { easternTime, monthKey, monthRange, previousMonth, type MonthKey } from '../../lib/months';
+import { monthKey, monthRange, previousMonth, type MonthKey } from '../../lib/months';
 import { FIRST_MONTH, MAX_PAGES, PLAYLIST_ID, RUN_HOUR, RUN_MINUTE, TIMEOUT_MS } from './knobs';
 import { summarizeSaved, type SavedVideo } from './summarize';
 
@@ -54,10 +55,7 @@ async function fetchPlaylist(key: string): Promise<SavedVideo[]> {
 
 export const saved: Collector = {
   name: 'saved',
-  due: (now) => {
-    const { hour, minute } = easternTime(now);
-    return hour === RUN_HOUR && minute === RUN_MINUTE;
-  },
+  due: dailyAt(RUN_HOUR, RUN_MINUTE),
   async run(env, now) {
     const db = env.DB;
     const videos = await fetchPlaylist(await env.YOUTUBE_API_KEY.get());

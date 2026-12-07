@@ -19,11 +19,16 @@ import { brittany } from './brittany';
 
 // the name's own pieces, and every overlay an effect can show
 export type Part = 'chris' | 'gap' | 'snow' | 's' | 'endgap';
-export type Overlay =
+type Overlay =
   | 'glow' | 'sun' | 'cap' | 'swordA' | 'swordB' | 'spark'
   | 'f1' | 'f2' | 'f3' | 'f4' | 'f5' | 'strike' | 'britt' | 'caret' | 'den';
 
-export interface Box { x: number; y: number; w: number; h: number }
+interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
 
 export interface FxKit {
   el: Record<Part | Overlay, HTMLElement | SVGElement>;
@@ -32,6 +37,11 @@ export interface FxKit {
   tl: gsap.core.Timeline;
   typing: number; // how long the line takes to type, in seconds
 }
+
+// phones put the nav beside the name, so some effects take less room there
+// (the same width Wordmark.css switches at)
+export const PHONE = '(max-width: 40rem)';
+export const onPhone = () => matchMedia(PHONE).matches;
 
 const EFFECTS = { swords, snowfall, sunrise, snowden, gradcap, brittany };
 export type EffectName = keyof typeof EFFECTS;

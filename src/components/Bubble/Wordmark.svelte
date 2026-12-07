@@ -19,10 +19,12 @@
   import { onMount } from 'svelte';
   import { gsap } from 'gsap';
   import { PHRASES, TYPE_EVERY, ERASE_EVERY, CYCLE_EVERY } from '../../lib/bubble/phrases';
-  import { clearEffects, playEffect, type FxKit, type Part } from '../../lib/bubble/effects';
+  import { prefersCalm } from '../../lib/motion/calm';
+  import { clearEffects, playEffect, PHONE, type FxKit, type Part } from '../../lib/bubble/effects';
   import './Wordmark.css';
 
-  const el = {} as FxKit['el'];
+  // every piece of the name and every overlay, filled in by bind:this below
+  const el = $state({}) as FxKit['el'];
   let bubble: HTMLButtonElement;
   let outline: SVGSVGElement;
 
@@ -105,38 +107,40 @@
   }
 
   // phones put the bubble under the name, so its tail points up instead
-  const phone = typeof matchMedia === 'function' ? matchMedia('(max-width: 40rem)') : null;
+  const phone = typeof matchMedia === 'function' ? matchMedia(PHONE) : null;
 
   // the bubble's outline: a rounded box with slightly wobbly sides and a
   // tail pointing back at the name (left on wide screens, up on phones)
   function drawOutline() {
-    const w = bubble.offsetWidth, h = bubble.offsetHeight, r = 14;
+    const w = bubble.offsetWidth;
+    const h = bubble.offsetHeight;
     if (!w || !h) return;
+    const r = 14; // corner radius
     const f = (n: number) => Math.round(n * 10) / 10;
-    const ty = Math.min(25, h / 2);
+    const ty = Math.min(25, h / 2); // where the left tail sits, down the side
     const tx = 30; // where the up-tail sits, under the name
+    // both shapes share the right side, the bottom and the bottom-left corner
+    const rightAndBottom = [
+      'Q', w - 0.6, 0.6, w - 1, r,
+      'C', f(w + 0.8), f(h * 0.4), f(w - 1.3), f(h * 0.7), w - 0.6, h - r,
+      'Q', w - 1.1, h - 0.5, w - r, h - 1,
+      'C', f(w * 0.65), h + 0.8, f(w * 0.3), h - 1.3, r + 1, h - 0.6,
+      'Q', 0.6, h - 1.1, 1, h - r,
+    ];
     const up = [
       'M', r + 1, 1.2,
       'L', tx - 8, 1.3,
       'C', tx - 7, -4, tx - 2.5, -11, tx + 1, -17.5,
       'C', tx + 2.5, -10.5, tx + 5, -4.5, tx + 8, 1.6,
       'C', f(w * 0.45), -0.4, f(w * 0.75), 2.2, w - r, 1.1,
-      'Q', w - 0.6, 0.6, w - 1, r,
-      'C', f(w + 0.8), f(h * 0.4), f(w - 1.3), f(h * 0.7), w - 0.6, h - r,
-      'Q', w - 1.1, h - 0.5, w - r, h - 1,
-      'C', f(w * 0.65), h + 0.8, f(w * 0.3), h - 1.3, r + 1, h - 0.6,
-      'Q', 0.6, h - 1.1, 1, h - r,
+      ...rightAndBottom,
       'C', 1.6, f(h * 0.6), 0.4, f(h * 0.3), 1, r,
       'Q', 1.4, 1.9, r + 1, 1.2,
     ];
     const left = [
       'M', r + 2, 1.6,
       'C', f(w * 0.35), -0.4, f(w * 0.7), 2.2, w - r, 1.1,
-      'Q', w - 0.6, 0.6, w - 1, r,
-      'C', f(w + 0.8), f(h * 0.4), f(w - 1.3), f(h * 0.7), w - 0.6, h - r,
-      'Q', w - 1.1, h - 0.5, w - r, h - 1,
-      'C', f(w * 0.65), h + 0.8, f(w * 0.3), h - 1.3, r + 1, h - 0.6,
-      'Q', 0.6, h - 1.1, 1, h - r,
+      ...rightAndBottom,
       'L', 1.3, f(ty + 9),
       'C', -4, f(ty + 7), -11, f(ty + 2.5), -17.5, f(ty - 1),
       'C', -10.5, f(ty - 2.5), -4.5, f(ty - 5), 1.6, f(ty - 8),
@@ -151,7 +155,7 @@
   }
 
   onMount(() => {
-    calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    calm = prefersCalm();
     gap0 = (el.gap as HTMLElement).offsetWidth;
     const resize = new ResizeObserver(drawOutline);
     resize.observe(bubble);
@@ -160,8 +164,10 @@
     // wait for the fonts, or the effects measure the fallback font's letters
     document.fonts.ready.then(() => {
       gap0 = (el.gap as HTMLElement).offsetWidth;
-      if (!calm)
-        gsap.fromTo(bubble, { scale: 0, rotation: 12 }, { scale: 1, rotation: phone?.matches ? 1 : 2.2, duration: 0.7, delay: 0.3, ease: 'back.out(2.4)' });
+      if (!calm) {
+        const settled = { scale: 1, rotation: phone?.matches ? 1 : 2.2 }; // the tilt Wordmark.css gives it
+        gsap.fromTo(bubble, { scale: 0, rotation: 12 }, { ...settled, duration: 0.7, delay: 0.3, ease: 'back.out(2.4)' });
+      }
       typeIn(index);
       restartCycle();
     });
@@ -186,11 +192,10 @@
     </g>
   </svg>
 
-  <a class="wordmark__name" href="/" aria-label="chris snow, home"
-    ><span bind:this={el.chris}>chris</span><span class="wordmark__gap" bind:this={el.gap}></span><span bind:this={el.snow}
-      ><span bind:this={el.s}>s</span>now</span
-    ><span class="wordmark__endgap" bind:this={el.endgap}></span></a
-  >
+  <!-- the pieces touch on purpose: a line break between them would show up as a space in the name -->
+  <a class="wordmark__name" href="/" aria-label="chris snow, home">
+    <span bind:this={el.chris}>chris</span><span class="wordmark__gap" bind:this={el.gap}></span><span bind:this={el.snow}><span bind:this={el.s}>s</span>now</span><span class="wordmark__endgap" bind:this={el.endgap}></span>
+  </a>
 
   <!-- overlays on top of the name -->
   <svg class="wordmark__fx wordmark__cap" bind:this={el.cap} viewBox="0 0 22 22" aria-hidden="true">
@@ -221,8 +226,13 @@
   </svg>
   <span class="wordmark__fx wordmark__scribble" bind:this={el.den} aria-hidden="true">den?</span>
 
-  <button type="button" class="wordmark__bubble" bind:this={bubble} onclick={onClick}
-    aria-label={`${PHRASES[index].text}. Show another`}>
+  <button
+    type="button"
+    class="wordmark__bubble"
+    bind:this={bubble}
+    onclick={onClick}
+    aria-label={`${PHRASES[index].text}. Show another`}
+  >
     <svg class="wordmark__outline" bind:this={outline} aria-hidden="true"><path /></svg>
     <span class="wordmark__typed" aria-hidden="true">{typed}<span class="wordmark__caret"></span></span>
   </button>

@@ -4,6 +4,8 @@ See README.md for how homebase fits together. When working in it:
 
 - Write code the way it's already written: a `how i'd build this` comment at the top of each file explaining the approach (lowercase, first person), and comments that say why, not what.
 - Put tunable numbers (schedules, ids, limits, timeouts) in the stat's or feature's `knobs.ts`, not inline.
+- Reuse the shared helpers instead of writing another copy: `src/lib/format.ts` for "Dec 4", "1 hr 12 min" and "3:09", `src/lib/http.ts` for fetching JSON from an api, `src/lib/statsfm.ts` for stats.fm, `src/collectors/schedule.ts` for nightly schedules, `src/lib/motion/calm.ts` for reduced motion.
+- In Svelte markup, don't dodge whitespace with a `>` dangling on the next line. Write the sentence with its spaces, use `{' '}` where a space has to survive a block edge, and make a box `inline-flex` when the line breaks between its children shouldn't render.
 - Never put secrets in the repo or in chat. They live in the Cloudflare Secrets Store (bindings in `wrangler.jsonc`) or GitHub secrets.
 - Never add placeholder or made-up activity data to the live database, and don't change live data without asking.
 - Keep third-party polling gentle: prefer slash commands and sockets to polling, and quiet collectors that only log when something changed.

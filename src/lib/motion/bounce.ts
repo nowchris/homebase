@@ -14,6 +14,7 @@
 */
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { prefersCalm } from './calm';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -38,9 +39,7 @@ export function paint(el: HTMLElement, shape: Shape) {
 
 export function bounceIn(parts: BounceParts, target: Shape, delay = 0) {
   const { value, bar, marker } = parts;
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  if (reduced) {
+  if (prefersCalm()) {
     paint(value, target);
     return;
   }

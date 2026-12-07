@@ -13,10 +13,9 @@
   the imports end in .ts so scripts/backfill-listened.ts can run these
   same functions with plain node, outside the site.
 */
-import type { MonthKey } from '../../lib/months.ts';
-import { monthRange } from '../../lib/months.ts';
+import { monthRange, type MonthKey } from '../../lib/months.ts';
 import { fromStatsfm } from '../../lib/now-playing.ts';
-import { STATSFM_API, STATSFM_USER, TIMEOUT_MS } from './knobs.ts';
+import { statsfm } from '../../lib/statsfm.ts';
 
 export interface TopTrack {
   name: string;
@@ -32,19 +31,13 @@ function monthQuery(month: MonthKey) {
   return `after=${start.getTime()}&before=${end.getTime()}`;
 }
 
-async function getJson<T>(path: string): Promise<T> {
-  const res = await fetch(`${STATSFM_API}/users/${STATSFM_USER}${path}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-  if (!res.ok) throw new Error(`stats.fm ${path.split('?')[0]} answered ${res.status}`);
-  return (await res.json()) as T;
-}
-
 export async function fetchMonthStreams(month: MonthKey): Promise<number> {
-  const stats = await getJson<{ items: { count: number } }>(`/streams/stats?${monthQuery(month)}`);
+  const stats = await statsfm<{ items: { count: number } }>(`/streams/stats?${monthQuery(month)}`);
   return stats.items.count;
 }
 
 export async function fetchTopTrack(month: MonthKey): Promise<TopTrack | null> {
-  const top = await getJson<{ items: { streams: number; track: Parameters<typeof fromStatsfm>[0] }[] }>(
+  const top = await statsfm<{ items: { streams: number; track: Parameters<typeof fromStatsfm>[0] }[] }>(
     `/top/tracks?${monthQuery(month)}&limit=1`
   );
   const first = top.items[0];

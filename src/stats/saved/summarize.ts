@@ -4,6 +4,7 @@
   shows the newest one.
 */
 import type { Summary } from '../../collectors/summary';
+import { shortDate } from '../../lib/format';
 import { PLAYLIST_ID } from './knobs';
 
 export interface SavedVideo {
@@ -24,7 +25,7 @@ export function summarizeSaved(videos: SavedVideo[]): Summary {
       ? {
           kicker: 'Latest saved video',
           title: newest.title,
-          sub: `Saved ${new Date(newest.added_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/New_York' })}`,
+          sub: `Saved ${shortDate(newest.added_at)}`,
           meta: newest.channel ?? 'Up Next on YouTube',
           image: newest.thumbnail,
           url: `https://www.youtube.com/playlist?list=${PLAYLIST_ID}`,

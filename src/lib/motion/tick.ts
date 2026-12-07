@@ -11,10 +11,9 @@
 */
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { prefersCalm } from './calm';
 
 gsap.registerPlugin(ScrollTrigger);
-
-const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // the "+N": pop in a little big, settle, then float up and fade out
 function floatAway(pop: HTMLElement) {
@@ -31,7 +30,7 @@ const countTime = (gap: number) => Math.min(1.5, 0.5 + gap * 0.05);
 // `show` is called with each in-between number, so the row can redraw (unit and all).
 // `to` is read every frame, so a live update that lands mid-count moves the finish line.
 export function tickUp(trigger: HTMLElement, show: (n: number) => void, pop: HTMLElement, from: number, to: () => number, delay = 0, done?: () => void) {
-  if (reducedMotion()) {
+  if (prefersCalm()) {
     show(to());
     done?.();
     return;
@@ -55,7 +54,7 @@ export function tickUp(trigger: HTMLElement, show: (n: number) => void, pop: HTM
 
 // the live version: no scroll trigger, the row is already on screen
 export function tickNow(show: (n: number) => void, pop: HTMLElement | undefined, from: number, to: number) {
-  if (reducedMotion()) return show(to);
+  if (prefersCalm()) return show(to);
   const live = { n: from };
   if (pop) floatAway(pop);
   gsap.to(live, { n: to, duration: countTime(to - from), delay: 0.1, ease: 'power2.out', onUpdate: () => show(Math.round(live.n)) });

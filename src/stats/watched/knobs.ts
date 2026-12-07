@@ -2,7 +2,7 @@
   the knobs for the watched stat.
 */
 
-// your letterboxd profile; the feed lives at /<user>/rss/
+// my letterboxd profile; the feed lives at /<user>/rss/
 export const LETTERBOXD_USER = 'chrisnow';
 
 // once a day, eastern time (12:15 am)

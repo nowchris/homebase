@@ -1,7 +1,7 @@
 /*
   how i'd build this: discord sends every slash command to this one url
   as a POST (an "interactions endpoint"), so the bot needs no server of
-  its own. three steps:
+  its own. four steps:
 
   1. check the signature, or answer 401
   2. discord's PING (sent when saving the url in the portal) gets a PONG
@@ -22,7 +22,7 @@ import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import { isFromDiscord } from '../../discord/verify';
 import { commands, Refusal } from '../../discord/commands';
-import { NOT_YOU } from '../../discord/knobs';
+import { DISCORD_API, NOT_YOU } from '../../discord/knobs';
 import { pressButton } from '../../discord/buttons';
 
 export const prerender = false;
@@ -65,7 +65,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
   if (userId !== me) return Response.json({ type: REPLY, data: { content: NOT_YOU, flags: ONLY_ME } });
 
   if (interaction.type === BUTTON) {
-    const original = `https://discord.com/api/v10/webhooks/${appId}/${interaction.token}/messages/@original`;
+    const original = `${DISCORD_API}/webhooks/${appId}/${interaction.token}/messages/@original`;
     // slow buttons hand back work whose result replaces the message
     const later = (work: () => Promise<object>) =>
       locals.cfContext.waitUntil(
@@ -85,7 +85,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
   const options = Object.fromEntries((interaction.data.options ?? []).map((o) => [o.name, o.value]));
 
-  const reply = `https://discord.com/api/v10/webhooks/${appId}/${interaction.token}`;
+  const reply = `${DISCORD_API}/webhooks/${appId}/${interaction.token}`;
   const send = (url: string, method: string, body?: object) =>
     fetch(url, {
       method,

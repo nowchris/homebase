@@ -12,22 +12,24 @@
   without 120 days of history says when tracking began instead.
 
   client:load hydrates the list so it can measure and animate in the
-  browser. now playing polls /api/now-playing and feeds the listened row.
+  browser. now playing polls /api/now-playing and feeds the intro and the
+  listened row.
 */
-import Base from '../layouts/Base.astro';
-import StatList from '../components/StatRow/StatList.svelte';
-import NowPlaying from '../components/NowPlaying/NowPlaying.svelte';
-import Intro from '../components/Intro/Intro.svelte';
-import WorkList from '../components/WorkList.astro';
 import { env } from 'cloudflare:workers';
+import Base from '../layouts/Base.astro';
+import Brewing from '../components/Brewing/Brewing.astro';
+import Intro from '../components/Intro/Intro.svelte';
+import NowPlaying from '../components/NowPlaying/NowPlaying.svelte';
+import StatList from '../components/StatRow/StatList.svelte';
+import WorkList from '../components/WorkList.astro';
 import { stats } from '../stats';
-import { getWindows, WINDOW_DAYS, type WindowStat } from '../lib/window';
+import { currentBrew } from '../lib/brewing';
+import { shortDay } from '../lib/format';
+import { latestRated, nextVideo } from '../lib/intro';
 import { lastPlayed } from '../lib/last-played';
 import { currentlyPlaying } from '../lib/now-playing-source';
-import { latestRated, nextVideo } from '../lib/intro';
 import { solvedTrio } from '../lib/solved-trio';
-import { currentBrew } from '../lib/brewing';
-import Brewing from '../components/Brewing/Brewing.astro';
+import { getWindows, WINDOW_DAYS, type WindowStat } from '../lib/window';
 
 export const prerender = false;
 
@@ -42,24 +44,22 @@ const [lastGame, initialNow, film, video, trio, brew] = await Promise.all([
   currentBrew(env.DB),
 ]);
 
-// "Oct 7 – Dec 5"
-const short = (day: string) =>
-  new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const BEFORE = `the ${WINDOW_DAYS} days before`;
 
 // the bar, the tick and the words for one row
 function compare(w: WindowStat | undefined) {
   if (!w || w.value === null) return { percent: 0, prevAt: null, compare: '', trend: null };
   if (w.previous === null) {
-    return { percent: w.value > 0 ? 100 : 0, prevAt: null, compare: w.since ? `tracking since ${short(w.since)}` : '', trend: null };
+    return { percent: w.value > 0 ? 100 : 0, prevAt: null, compare: w.since ? `tracking since ${shortDay(w.since)}` : '', trend: null };
   }
   const scale = Math.max(w.value, w.previous, 1);
   const base = { percent: (w.value / scale) * 100, prevAt: (w.previous / scale) * 100 };
-  if (w.previous === 0) return { ...base, compare: w.value ? 'none the 60 days before' : 'same as the 60 days before', trend: w.value ? 'up' : 'flat' } as const;
-  const change = Math.round(((w.value - w.previous) / w.previous) * 100);
-  if (change === 0) return { ...base, compare: 'same as the 60 days before', trend: 'flat' } as const;
+  if (w.previous === 0 && w.value > 0) return { ...base, compare: `none ${BEFORE}`, trend: 'up' } as const;
+  const change = w.previous ? Math.round(((w.value - w.previous) / w.previous) * 100) : 0;
+  if (change === 0) return { ...base, compare: `same as ${BEFORE}`, trend: 'flat' } as const;
   return {
     ...base,
-    compare: `${change > 0 ? '+' : '−'}${Math.abs(change)}% vs the 60 days before`,
+    compare: `${change > 0 ? '+' : '−'}${Math.abs(change)}% vs ${BEFORE}`,
     trend: change > 0 ? 'up' : 'down',
   } as const;
 }
@@ -88,17 +88,17 @@ const rows = stats.map((s) => {
   <section class="report">
     <!-- renders nothing: it polls now playing for the intro and the listened row -->
     <NowPlaying client:load />
-    <Intro client:load initialNow={initialNow} lastSeen={lastGame} film={film} video={video} />
+    <Intro client:load {initialNow} lastSeen={lastGame} {film} {video} />
     <header class="window" id="now">
-      <p class="window__dates">{short(windows.from)} – {short(windows.to)}</p>
+      <p class="window__dates">{shortDay(windows.from)} – {shortDay(windows.to)}</p>
       <h1 class="window__title">In the last <span class="window__days">{WINDOW_DAYS} days</span> I’ve…</h1>
     </header>
-    <StatList client:load rows={rows} />
+    <StatList client:load {rows} />
   </section>
 
   <WorkList>
-    <!-- the coffee i'm on, a steaming cup across from "selected work" -->
-    <Brewing slot="aside" brew={brew} />
+    <!-- the coffee i'm on: a steaming cup right after "selected work" -->
+    <Brewing slot="aside" {brew} />
   </WorkList>
 </Base>
 
@@ -106,13 +106,22 @@ const rows = stats.map((s) => {
   .report {
     padding-bottom: var(--spacing-section);
   }
+
   /*
     the window header: quiet on purpose, the stats are the loud part.
     the dates sit small above the title, like a dateline.
   */
   .window {
-    margin: 2.5rem 0 2.5rem;
+    margin: 2.5rem 0;
   }
+
+  .window__dates {
+    margin: 0 0 0.25rem;
+    font-size: 0.9375rem;
+    color: var(--color-frost);
+    font-variant-numeric: tabular-nums;
+  }
+
   .window__title {
     margin: 0;
     font-size: clamp(1.5rem, 2.6vw, 2.25rem);
@@ -120,14 +129,9 @@ const rows = stats.map((s) => {
     line-height: 1.1;
     color: var(--color-mist);
   }
+
   .window__days {
     font-weight: 700;
     color: var(--color-snow);
-  }
-  .window__dates {
-    margin: 0 0 0.25rem;
-    font-size: 0.9375rem;
-    color: var(--color-frost);
-    font-variant-numeric: tabular-nums;
   }
 </style>

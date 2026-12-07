@@ -101,6 +101,12 @@ const rows = projects.map((p, i) => {
     border-bottom: var(--work-rule);
   }
 
+  @media (min-width: 52rem) {
+    .work__row {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 25rem);
+    }
+  }
+
   .work__name {
     font-size: var(--text-work);
     font-weight: 700;
@@ -117,12 +123,6 @@ const rows = projects.map((p, i) => {
   .work__about {
     max-width: 25rem;
     color: var(--color-mist);
-  }
-
-  @media (min-width: 52rem) {
-    .work__row {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 25rem);
-    }
   }
 
   .work__stack {

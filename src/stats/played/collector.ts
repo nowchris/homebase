@@ -5,36 +5,13 @@
   snapshot means any month can be recomputed later.
 */
 import type { Collector } from '../../collectors';
+import { dailyAt } from '../../collectors/schedule';
 import { upsertSummary } from '../../collectors/summary';
-import { easternTime, monthKey, monthRange, previousMonth, type MonthKey } from '../../lib/months';
+import { easternDay, monthKey, monthRange, nextMonth, previousMonth, type MonthKey } from '../../lib/months';
 import { getAppDetails, getOwnedGames } from '../../lib/steam';
 import { SNAPSHOT_HOUR, SNAPSHOT_MINUTE } from './knobs';
-import { summarizePlayed, type SessionMinutes, type Snapshot } from './summarize';
-
-// the eastern date of a moment, 'YYYY-MM-DD'
-const easternDay = (date: Date) => date.toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
-
-const nextMonth = (month: string) => {
-  const [y, m] = month.split('-').map(Number);
-  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
-};
-
-// discord sessions overlapping [start, end), each clipped to those edges
-// (a session still open counts up to the last time it was seen)
-export async function sessionMinutesBetween(db: D1Database, start: Date, end: Date): Promise<SessionMinutes[]> {
-  const { results } = await db
-    .prepare(
-      `SELECT game, image, started_at, COALESCE(ended_at, last_seen_at) AS ended_at FROM play_sessions
-       WHERE started_at < ? AND COALESCE(ended_at, last_seen_at) > ?`
-    )
-    .bind(end.toISOString(), start.toISOString())
-    .all<{ game: string; image: string | null; started_at: string; ended_at: string }>();
-  return results.map((r) => ({
-    game: r.game,
-    image: r.image,
-    minutes: Math.max(0, (Math.min(Date.parse(r.ended_at), end.getTime()) - Math.max(Date.parse(r.started_at), start.getTime())) / 60_000),
-  }));
-}
+import { sessionMinutesBetween, snapshotOn } from './between';
+import { summarizePlayed } from './summarize';
 
 const sessionMinutes = (db: D1Database, month: string) => {
   const { start, end } = monthRange(month as MonthKey);
@@ -52,11 +29,11 @@ export async function resummarizePlayed(db: D1Database, month: string) {
     .all<{ day: string }>();
   const list = days.results.map((d) => d.day);
 
-  const snap = (day: string | undefined) =>
-    day
-      ? db.prepare('SELECT * FROM steam_snapshots WHERE day = ?').bind(day).all<Snapshot>().then((r) => r.results)
-      : Promise.resolve([] as Snapshot[]);
-  const [start, end, sessions] = await Promise.all([snap(list[0]), snap(list[list.length - 1]), sessionMinutes(db, month)]);
+  const [start, end, sessions] = await Promise.all([
+    snapshotOn(db, list[0]),
+    snapshotOn(db, list[list.length - 1]),
+    sessionMinutes(db, month),
+  ]);
 
   const result = summarizePlayed(month, start, end, sessions);
   if (!result) return null;
@@ -71,10 +48,7 @@ export async function resummarizePlayed(db: D1Database, month: string) {
 
 export const played: Collector = {
   name: 'played',
-  due: (now) => {
-    const { hour, minute } = easternTime(now);
-    return hour === SNAPSHOT_HOUR && minute === SNAPSHOT_MINUTE;
-  },
+  due: dailyAt(SNAPSHOT_HOUR, SNAPSHOT_MINUTE),
   async run(env, now) {
     const games = await getOwnedGames(env);
     const day = easternDay(now);

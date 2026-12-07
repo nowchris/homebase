@@ -5,6 +5,7 @@
   solved that day.
 */
 import type { Summary } from '../../collectors/summary';
+import { shortDay } from '../../lib/format.ts';
 import { ALL_GAMES_FROM, GAME_NAMES } from './knobs.ts';
 
 export interface Puzzle {
@@ -28,7 +29,7 @@ export function summarizeSolved(month: string, puzzles: Puzzle[]): Summary {
       ? {
           kicker: 'Best puzzle day',
           title: `Krillion, ${best.score} points`,
-          sub: new Date(`${best.day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+          sub: shortDay(best.day),
           meta: sameDay.length ? `Also solved ${sameDay.join(' and ')}` : 'Daily puzzle',
           image: null,
           url: 'https://krillion.io',

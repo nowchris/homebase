@@ -51,8 +51,6 @@
 :root {
   --dur-quick: 200ms;
   --dur-base: 400ms;
-  --dur-slow: 800ms;
   --z-pop: 5;
   --z-bubble: 6;
-  --z-overlay: 10;
 }

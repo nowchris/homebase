@@ -8,18 +8,16 @@
   month back to my oldest wishlist add.
 */
 import type { Collector } from '../../collectors';
+import { dailyAt } from '../../collectors/schedule';
 import { upsertSummary } from '../../collectors/summary';
-import { easternTime, monthKey, previousMonth, monthRange, type MonthKey } from '../../lib/months';
+import { monthKey, previousMonth, monthRange, type MonthKey } from '../../lib/months';
 import { getAppDetails, getWishlist, steamCredentials } from '../../lib/steam';
 import { NAME_LOOKUPS_PER_RUN, RUN_HOUR, RUN_MINUTE } from './knobs';
 import { summarizeWished, type WishlistRow } from './summarize';
 
 export const wished: Collector = {
   name: 'wished',
-  due: (now) => {
-    const { hour, minute } = easternTime(now);
-    return hour === RUN_HOUR && minute === RUN_MINUTE;
-  },
+  due: dailyAt(RUN_HOUR, RUN_MINUTE),
   async run(env, now) {
     const db = env.DB;
     const items = await getWishlist(env);

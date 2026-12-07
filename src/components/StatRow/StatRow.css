@@ -121,19 +121,19 @@
 .stat-row__marker {
   position: absolute;
   z-index: 1;
-  padding: 0;
-  cursor: pointer;
-  transition: transform var(--dur-quick) var(--ease-spring);
   top: 50%;
+  display: grid;
+  place-items: center;
   width: var(--stat-marker-size);
   height: var(--stat-marker-size);
   margin: calc(var(--stat-marker-size) / -2) 0 0 calc(var(--stat-marker-size) / -2);
-  display: grid;
-  place-items: center;
+  padding: 0;
   border: 2px solid var(--color-snow);
   border-radius: 50%;
   background: var(--stat-color);
   box-shadow: 0 0 0 2px var(--color-cobalt);
+  cursor: pointer;
+  transition: transform var(--dur-quick) var(--ease-spring);
 }
 
 .stat-row__marker:disabled {
@@ -164,7 +164,6 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-
 
 /* the big stat and its "+N since yesterday" */
 .stat-row__figure {
@@ -239,9 +238,11 @@
   and pushed out to its spot (--x, --y, measured in StatRow.svelte); the
   entrance plays that move from the centre outwards, a beat apart, so
   they burst out of the node and settle around it.
+
+  the trio has no z-index of its own, so its pieces layer against the
+  marker: tethers under the node (z 0 < the marker's 1), bubbles over
+  everything.
 */
-/* no z-index of its own, so its pieces layer against the marker:
-   tethers under the node (z 0 < the marker's 1), bubbles over everything */
 .stat-row__trio {
   position: absolute;
   inset: 0;
@@ -375,9 +376,6 @@
   font-size: 0.75rem;
   font-stretch: 115%;
   color: color-mix(in oklab, var(--color-cobalt-deep) 70%, var(--color-cobalt));
-}
-
-.stat-row__kicker {
   display: flex;
   align-items: center;
   gap: calc(var(--spacing) * 1.5);
@@ -616,14 +614,18 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .stat-row__card { animation: none; }
-  .stat-row__bubble, .stat-row__tethers line { animation: none; }
-  .stat-row__marker.is-live { animation: none; box-shadow: 0 0 0 2px var(--color-cobalt), 0 0 0 5px var(--stat-color); }
+  .stat-row__card,
+  .stat-row__bubble,
+  .stat-row__tethers line,
+  .stat-row__pill--under,
   .stat-row__marker.is-live::before { animation: none; }
-  .stat-row__orbit, .stat-row__lane { display: none; }
+  .stat-row__marker { transition: none; }
+  /* live: a still ring around the dot instead of the kick, the notes or the ship */
+  .stat-row__marker.is-live { box-shadow: 0 0 0 2px var(--color-cobalt), 0 0 0 5px var(--stat-color); }
+  .stat-row__orbit,
+  .stat-row__lane,
   .stat-row__notes { display: none; }
   .stat-row__bars i { animation: none; transform: scaleY(0.7); }
-  .stat-row__marker { transition: none; }
 }
 
 /*

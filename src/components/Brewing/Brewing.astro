@@ -1,18 +1,19 @@
 ---
 /*
   how i'd build this: a coffee cup right after "selected work", with real
-  steam rising off it, about half a screen tall, that drags and swirls
-  when you scroll (steam.ts, a little particle system on a canvas). tap
-  the cup and a breath from the right blows the steam away to the left;
-  "fueled by [bean] coffee from [roaster] since [day]" appears behind it,
-  right to left, as the gust passes. tap again, or anywhere else, and the
-  words fade and the steam comes back. the note is my last /brew in
-  discord (src/discord/brew.ts).
+  steam rising off it, about half a screen tall, that leans when you
+  scroll and curls under the stat bar above it (steam.ts, wisps drawn on
+  a canvas). tap the cup and a slow breath carries the steam off to the
+  left, and "fueled by [bean] coffee from [roaster] since [day]" gathers
+  out of it, each letter rising from the cup into place. tap again, or
+  anywhere else, and the words drift off and the steam comes back. the
+  note is my last /brew in discord (src/discord/brew.ts).
 
-  reduced motion: no canvas, just the cup's three little css wisps, and
-  the note fades in and out.
+  reduced motion: no canvas, just the cup's three little wisps, standing
+  still, and the note fades in and out.
 */
 import type { Brew } from '../../lib/brewing';
+import { shortDay } from '../../lib/format';
 
 interface Props {
   brew: Brew | null;
@@ -21,11 +22,7 @@ interface Props {
 const { brew } = Astro.props;
 
 // "Dec 1", with the year only when it isn't this year
-const since = (day: string) => {
-  const date = new Date(`${day}T12:00:00Z`);
-  const thisYear = day.slice(0, 4) === new Date().toISOString().slice(0, 4);
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: thisYear ? undefined : 'numeric', timeZone: 'UTC' });
-};
+const since = (day: string) => shortDay(day, day.slice(0, 4) !== new Date().toISOString().slice(0, 4));
 
 // a line as words (kept whole, so a line only breaks between words); the
 // bean is bold and stays in one piece. each is split into letters in the
@@ -86,10 +83,10 @@ const label = lines.map((line) => line.map((w) => w.text).join(' ')).join('. ');
 }
 
 <script>
+  import { prefersCalm, rand } from '../../lib/motion/calm';
   import { startSteam } from './steam';
 
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const rand = (min: number, max: number) => min + Math.random() * (max - min);
+  const calm = prefersCalm();
 
   for (const aside of document.querySelectorAll<HTMLElement>('[data-brewing]')) {
     const button = aside.querySelector('button')!;
@@ -99,8 +96,8 @@ const label = lines.map((line) => line.map((w) => w.text).join(' ')).join('. ');
     let open = false;
     let running: Animation[] = [];
 
-    // the plume (unless motion's turned down, when the css wisps stay instead)
-    // the ceiling: the last stat bar above the cup, which the steam pools under
+    // the plume (unless motion's turned down, when the css wisps stay
+    // instead), with the last stat bar above the cup as its ceiling
     const canvas = aside.querySelector('canvas')!;
     const bars = document.querySelectorAll<HTMLElement>('.stat-row__track');
     const shelf = bars[bars.length - 1];
@@ -179,7 +176,9 @@ const label = lines.map((line) => line.map((w) => w.text).join(' ')).join('. ');
       steam?.setFlow(1);
       if (calm) {
         const fade = note.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'both' });
-        fade.onfinish = () => (note.hidden = !open ? true : note.hidden);
+        fade.onfinish = () => {
+          if (!open) note.hidden = true;
+        };
         running = [fade];
         return;
       }
@@ -221,10 +220,11 @@ const label = lines.map((line) => line.map((w) => w.text).join(' ')).join('. ');
 </script>
 
 <style>
-  /* static: the note measures itself against the heading row, not the cup */
   /*
     the note is set in the site's own face, light and a touch narrow so it
-    reads like wisps; the bean goes heavy and wide, like the intro's facts
+    reads like wisps; the bean goes heavy and wide, like the intro's facts.
+    .brewing itself isn't positioned, so the note places itself against
+    the heading row (.work__head), not the cup
   */
   .brewing {
     flex: none;
@@ -312,9 +312,11 @@ const label = lines.map((line) => line.map((w) => w.text).join(' ')).join('. ');
     color: inherit;
     cursor: pointer;
   }
+
   .brewing__button:hover .brewing__cup {
     transform: translateY(-2px) rotate(-6deg);
   }
+
   .brewing__button:focus-visible {
     outline: 2px solid var(--color-watched);
     outline-offset: 2px;
@@ -340,12 +342,12 @@ const label = lines.map((line) => line.map((w) => w.text).join(' ')).join('. ');
 
   .brewing__cup {
     position: relative;
-    transition: transform var(--dur-quick) var(--ease-spring);
     display: block;
     width: 48px;
     height: 48px;
-    color: var(--color-mist);
     overflow: visible;
+    color: var(--color-mist);
+    transition: transform var(--dur-quick) var(--ease-spring);
   }
 
   /* each wisp rises, sways and fades, a beat apart from the others */
@@ -353,9 +355,11 @@ const label = lines.map((line) => line.map((w) => w.text).join(' ')).join('. ');
     opacity: 0;
     animation: brewing-steam 2.8s ease-in-out infinite;
   }
+
   .brewing__steam path:nth-child(2) {
     animation-delay: 0.9s;
   }
+
   .brewing__steam path:nth-child(3) {
     animation-delay: 1.8s;
   }

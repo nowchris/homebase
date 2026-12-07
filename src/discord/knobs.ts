@@ -2,6 +2,8 @@
   the knobs for the discord bot.
 */
 
+export const DISCORD_API = 'https://discord.com/api/v10';
+
 // the private server the bot lives in. right-click the server icon in
 // discord (with developer mode on) → copy server id, and paste it here.
 // commands registered to one server show up instantly; global ones can lag.

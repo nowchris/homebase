@@ -3,13 +3,14 @@
   bean (and the roaster, origin, tasting notes and the day i opened it,
   if i like). discord sends it straight here and it's saved on the spot.
   the last bag i told the bot about is the one the site shows, so
-  there's no "finished" step: the next /brew replaces it. the reply posts in the channel with a
-  ✅, as a log.
+  there's no "finished" step: the next /brew replaces it. the reply posts
+  in the channel with a ✅, as a log.
 */
 import { Refusal, TEXT, type Command } from './command';
 import { MAX_FIELD, MAX_NOTES } from '../stats/brewing/knobs';
 import { readSince } from '../stats/brewing/since';
 import { easternDay, startOfDay } from '../lib/months';
+import { shortDay } from '../lib/format';
 
 const field = (value: unknown, max = MAX_FIELD) => {
   const text = typeof value === 'string' ? value.trim() : '';
@@ -47,7 +48,7 @@ export const brew: Command = {
       .run();
 
     const tasting = notes ? `\nNotes of ${notes}` : '';
-    const opened = since === today ? '' : ` since ${new Date(`${since}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}`;
+    const opened = since === today ? '' : ` since ${shortDay(since)}`;
     return `✅ Fueled by **${bean}** coffee${roaster ? ` from ${roaster}` : ''}${origin ? ` (${origin})` : ''}${opened} ☕${tasting}`;
   },
 };

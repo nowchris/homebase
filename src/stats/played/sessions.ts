@@ -11,9 +11,9 @@
   if the check goes quiet for a while (lanyard down) and the game is gone
   when it comes back, the session ends where it was last seen, so an
   outage doesn't turn into a 9-hour session. if the game is still running,
-  the session just carries on. when a
-  session closes, this month's played summary is redone, so the hours show
-  up on the site right away instead of overnight.
+  the session just carries on. when a session closes, this month's played
+  summary is redone, so the hours show up on the site right away instead
+  of overnight.
 
   from scratch: a polling loop and a two-state machine (playing / not),
   with the state kept in a table instead of in memory, because a worker
@@ -23,7 +23,9 @@ import type { Collector } from '../../collectors';
 import { discordTime, postToChannel } from '../../discord/post';
 import { monthKey } from '../../lib/months';
 import { gameFrom, type Activity, type Game } from '../../lib/presence/game';
-import { DISCORD_USER_ID } from '../../lib/presence/knobs';
+import { LANYARD_URL } from '../../lib/presence/knobs';
+import { getJson } from '../../lib/http';
+import { duration } from '../../lib/format';
 import { resummarizePlayed } from './collector';
 import { PLAYING_CHANNEL_ID, SESSION_EVERY_MINUTES, STALE_AFTER_MINUTES } from './knobs';
 
@@ -36,17 +38,10 @@ interface Session {
 
 const minutesBetween = (from: string, to: string) => Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 60_000));
 
-const duration = (minutes: number) => {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return h ? `${h} hr${m ? ` ${m} min` : ''}` : `${Math.max(1, m)} min`;
-};
-
 async function whatAmIPlaying(): Promise<Game | null> {
-  const res = await fetch(`https://api.lanyard.rest/v1/users/${DISCORD_USER_ID}`, { signal: AbortSignal.timeout(5000) });
-  const body = (await res.json()) as { success: boolean; data?: { activities: Activity[] } };
+  const body = await getJson<{ success: boolean; data?: { activities: Activity[] } }>(LANYARD_URL, 'lanyard');
   // an error here throws, and the session is left alone until the next check
-  if (!res.ok || !body.success || !body.data) throw new Error(`lanyard answered ${res.status}`);
+  if (!body.success || !body.data) throw new Error('lanyard answered without my presence');
   return gameFrom(body.data.activities);
 }
 
@@ -67,11 +62,7 @@ export const sessions: Collector = {
     const close = async (session: Session, at: string) => {
       await db.prepare('UPDATE play_sessions SET ended_at = ? WHERE id = ?').bind(at, session.id).run();
       const played = minutesBetween(session.started_at, at);
-      await postToChannel(
-        env,
-        PLAYING_CHANNEL_ID,
-        `⏹️ Stopped **${session.game}** · ${discordTime(at)} · ${duration(played)}`
-      );
+      await postToChannel(env, PLAYING_CHANNEL_ID, `⏹️ Stopped **${session.game}** · ${discordTime(at)} · ${duration(played)}`);
       changes++;
     };
 

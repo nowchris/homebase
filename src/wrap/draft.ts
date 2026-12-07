@@ -1,25 +1,17 @@
 /*
   how i'd build this: a draft is the week's facts, haiku's sentence from
   them, a row in weekly_wraps, and a message in #wrap with two buttons.
-  publish makes it the site's intro; redo writes a new sentence from the
-  same week and edits the message in place. nothing reaches the site
-  until i press publish.
+  publish marks it as the week's wrap; redo writes a new sentence from
+  the same week and edits the message in place.
 
   the buttons carry the week in their id ("wrap:publish:2026-11-30"), so
   the route knows which row they mean without remembering anything.
 */
-import { gatherWeek } from './facts';
+import { sendMessage } from '../discord/post';
 import { parseWrap, type WrapPart } from './check';
-
-// each line as its own quote line in discord
-export const quoted = (sentence: string) =>
-  sentence
-    .split('\n')
-    .filter((l) => l.trim())
-    .map((l) => `> ${forDiscord(parseWrap(l))}`)
-    .join('\n');
-import { writeWrap } from './write';
+import { gatherWeek } from './facts';
 import { WRAP_CHANNEL_ID } from './knobs';
+import { writeWrap } from './write';
 
 const BUTTONS = 1; // a row of buttons
 const BUTTON = 2;
@@ -32,6 +24,14 @@ function forDiscord(parts: WrapPart[]) {
     .map((p) => ('text' in p ? p.text : 'fact' in p ? `**${p.fact}**` : `${'★'.repeat(Math.floor(p.stars))}${p.stars % 1 ? '½' : ''}`))
     .join('');
 }
+
+// each line as its own quote line in discord
+export const quoted = (sentence: string) =>
+  sentence
+    .split('\n')
+    .filter((l) => l.trim())
+    .map((l) => `> ${forDiscord(parseWrap(l))}`)
+    .join('\n');
 
 export function draftMessage(week: string, label: string, sentence: string, note = '') {
   return {
@@ -89,12 +89,5 @@ export async function publish(env: Env, week: string) {
 // the bot posts a draft in #wrap
 export async function postDraft(env: Env, draft: { week: string; label: string; sentence: string }) {
   if (!WRAP_CHANNEL_ID) throw new Error('set WRAP_CHANNEL_ID in src/wrap/knobs.ts');
-  const token = await env.DISCORD_BOT_TOKEN.get();
-  const res = await fetch(`https://discord.com/api/v10/channels/${WRAP_CHANNEL_ID}/messages`, {
-    method: 'POST',
-    headers: { authorization: `Bot ${token}`, 'content-type': 'application/json' },
-    body: JSON.stringify(draftMessage(draft.week, draft.label, draft.sentence)),
-    signal: AbortSignal.timeout(5000),
-  });
-  if (!res.ok) throw new Error(`discord answered ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  await sendMessage(env, WRAP_CHANNEL_ID, draftMessage(draft.week, draft.label, draft.sentence));
 }

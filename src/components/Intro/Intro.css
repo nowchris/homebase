@@ -24,6 +24,8 @@
   text-underline-offset: 0.12em;
   text-decoration-color: var(--fact-color);
   transition: color var(--dur-quick);
+  /* last resort: a single word wider than the line (rare, but titles exist) breaks mid-word */
+  overflow-wrap: anywhere;
 }
 
 .intro__fact[data-kind='played'] { --fact-color: var(--color-played); }
@@ -54,21 +56,9 @@ a.intro__fact:focus-visible {
   white-space: normal;
 }
 
-/* last resort: a single word wider than the line (rare, but titles exist) breaks mid-word */
-.intro__fact {
-  overflow-wrap: anywhere;
-}
-
-.intro__live {
-  white-space: nowrap;
-}
-
 @media (max-width: 40rem) {
   .intro__group {
     white-space: normal;
-  }
-  .intro__live {
-    white-space: nowrap;
   }
 }
 
@@ -80,11 +70,15 @@ a.intro__fact:focus-visible {
 }
 
 /*
-  the sprite's pill: a little label that pops up over it on hover or
-  focus, in the body face so it reads as a note rather than the sentence.
+  the sprite and its pill: a little label that pops up over it on hover
+  or focus, in the body face so it reads as a note rather than the
+  sentence. inline-flex, so the markup's line breaks between the two
+  don't turn into a space after the sprite.
 */
 .intro__live {
   position: relative;
+  display: inline-flex;
+  white-space: nowrap;
   outline: none;
   cursor: default;
 }
@@ -157,7 +151,7 @@ a.intro__fact:focus-visible {
   to { transform: scaleY(1); }
 }
 
-/* two frames swapped in steps, like the arcade sprite, with a small hop */
+/* two frames swapped in steps, like an arcade sprite, with a small hop */
 .intro__invader {
   width: calc(0.72em * 11 / 8);
   fill: var(--color-played);
@@ -165,7 +159,6 @@ a.intro__fact:focus-visible {
   animation: invader-hop 1.2s steps(1) infinite;
 }
 
-.intro__invader-b { opacity: 0; }
 .intro__invader-a { animation: frame-a 0.6s steps(1) infinite; }
 .intro__invader-b { animation: frame-b 0.6s steps(1) infinite; }
 
@@ -200,5 +193,6 @@ a.intro__fact:focus-visible {
   .intro__invader,
   .intro__invader-a,
   .intro__invader-b { animation: none; }
+  .intro__invader-b { opacity: 0; }
   .intro__eq i { transform: scaleY(0.7); }
 }

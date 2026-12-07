@@ -6,17 +6,14 @@
   insert rows and the snow report catches up overnight.
 */
 import type { Collector } from '../../collectors';
+import { dailyAt } from '../../collectors/schedule';
 import { upsertSummary } from '../../collectors/summary';
-import { easternTime } from '../../lib/months';
 import { RUN_HOUR, RUN_MINUTE } from './knobs';
 import { summarizeSolved, type Puzzle } from './summarize';
 
 export const solved: Collector = {
   name: 'solved',
-  due: (now) => {
-    const { hour, minute } = easternTime(now);
-    return hour === RUN_HOUR && minute === RUN_MINUTE;
-  },
+  due: dailyAt(RUN_HOUR, RUN_MINUTE),
   async run(env) {
     const db = env.DB;
     const stale = await db

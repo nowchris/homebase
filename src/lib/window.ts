@@ -21,9 +21,8 @@
 import type { StatKey } from '../stats';
 import type { Highlight } from './summaries';
 import { addDays, easternDay, startOfDay } from './months';
-import { countStreams, countStreamsSince } from './statsfm-count';
-import { mergeGames, type Snapshot } from '../stats/played/summarize';
-import { sessionMinutesBetween } from '../stats/played/collector';
+import { countStreams, countStreamsSince } from './statsfm';
+import { gamesBetween, type Span } from '../stats/played/between';
 
 export const WINDOW_DAYS = 60;
 const TTL_SECONDS = 600;
@@ -43,12 +42,8 @@ export interface Windows {
   stats: Partial<Record<StatKey, WindowStat>>;
 }
 
-interface Range {
-  start: Date; // inclusive
-  end: Date;   // exclusive
-  startDay: string;
-  endDay: string; // exclusive
-}
+// a window as moments (for timestamps) and as days (for 'YYYY-MM-DD' columns)
+type Range = Span;
 
 function ranges(now: Date) {
   const today = easternDay(now);
@@ -113,29 +108,13 @@ async function listenedStat(r: ReturnType<typeof ranges>): Promise<Omit<WindowSt
 
 /* ── played: hours, steam + discord ───────────────────────────────────── */
 
-async function playedMinutes(db: D1Database, x: Range, withSteam: boolean): Promise<number> {
-  const snapshot = (sql: string) =>
-    db
-      .prepare(sql)
-      .bind(x.startDay, x.endDay)
-      .first<{ day: string | null }>()
-      .then((row) => (row?.day ? db.prepare('SELECT * FROM steam_snapshots WHERE day = ?').bind(row.day).all<Snapshot>() : null))
-      .then((res) => res?.results ?? []);
-  const [start, end, sessions] = await Promise.all([
-    // steam: the first snapshot in the range, and the last one up to its end (snapshots land just after midnight)
-    // (both inside the range, so a range with no snapshot of its own never borrows another's)
-    withSteam ? snapshot('SELECT MIN(day) AS day FROM steam_snapshots WHERE day >= ? AND day <= ?') : [],
-    withSteam ? snapshot('SELECT MAX(day) AS day FROM steam_snapshots WHERE day >= ? AND day <= ?') : [],
-    // sessions failing (say, the table isn't there yet) still leaves steam's hours
-    sessionMinutesBetween(db, x.start, x.end).catch(() => []),
-  ]);
-  return mergeGames(start, end, sessions).reduce((sum, g) => sum + g.minutes, 0);
-}
+const playedMinutes = async (db: D1Database, x: Range, withSteam = true) =>
+  (await gamesBetween(db, x, withSteam)).reduce((sum, g) => sum + g.minutes, 0);
 
 async function playedStat(db: D1Database, r: ReturnType<typeof ranges>): Promise<Omit<WindowStat, 'highlight'>> {
   const [value, previous, lastDay, oldest] = await Promise.all([
-    playedMinutes(db, r.current, true),
-    playedMinutes(db, r.previous, true),
+    playedMinutes(db, r.current),
+    playedMinutes(db, r.previous),
     // steam only knows daily totals, so the last 24 hours come from discord sessions alone
     playedMinutes(db, r.lastDay, false),
     db.prepare('SELECT MIN(day) AS first FROM steam_snapshots').first<{ first: string | null }>(),
