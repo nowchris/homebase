@@ -136,7 +136,7 @@
   {#if game}
     I’m currently playing {@render fact(game.name, null, 'played', true)}{#if song}{' '}and {@render music()}{/if}.
   {:else if seen && song}
-    I was last seen playing {@render fact(seen.name, seen.url, 'played')} and {#if listening}I’m {/if}{@render music()}{#if listening}{' '}right now{/if}.
+    I was last seen playing {@render fact(seen.name, seen.url, 'played')} and {#if listening}I’m{' '}{/if}{@render music()}{#if listening}{' '}right now{/if}.
   {:else if seen}
     I was last seen playing {@render fact(seen.name, seen.url, 'played')}.
   {:else if song}
