@@ -10,6 +10,14 @@
 */
 import { gatherWeek } from './facts';
 import { parseWrap, type WrapPart } from './check';
+
+// each line as its own quote line in discord
+export const quoted = (sentence: string) =>
+  sentence
+    .split('\n')
+    .filter((l) => l.trim())
+    .map((l) => `> ${forDiscord(parseWrap(l))}`)
+    .join('\n');
 import { writeWrap } from './write';
 import { WRAP_CHANNEL_ID } from './knobs';
 
@@ -27,7 +35,7 @@ export function forDiscord(parts: WrapPart[]) {
 
 export function draftMessage(week: string, label: string, sentence: string, note = '') {
   return {
-    content: `**Weekly wrap · ${label}**${note ? ` · ${note}` : ''}\n> ${forDiscord(parseWrap(sentence))}`,
+    content: `**Weekly wrap · ${label}**${note ? ` · ${note}` : ''}\n${quoted(sentence)}`,
     allowed_mentions: { parse: [] },
     components: [
       {

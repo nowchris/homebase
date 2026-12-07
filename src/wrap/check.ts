@@ -1,9 +1,9 @@
 /*
-  how i'd build this: haiku's sentence is never trusted as-is. it comes
-  back with the named things marked, like
+  how i'd build this: haiku's lines are never trusted as-is. they come
+  back one per row, with the named things marked, like
 
-    This week I played [[listened|Espresso]] 14 times and gave
-    [[watched|Hokum]] [[stars|4.5]].
+    My music mood was [[listened|hyperpop]].
+    I gave [[watched|Hokum]] [[stars|4.5]].
 
   and this file turns that into pieces the intro can draw (a fact in its
   stat's color, stars, plain words), then checks it:
@@ -11,7 +11,7 @@
   - every marked name has to appear in the week's facts
   - every number has to appear in the facts too ("14", "3 hr 10 min")
   - stars have to match a film i actually rated that
-  - it's a length that fits the intro, in my voice ("I…"), with no emoji
+  - two to four short lines, in my voice ("I…", "my…"), with no emoji
 
   anything that fails goes back to haiku with the reasons (write.ts),
   so a made-up stat can't reach the site.
@@ -42,6 +42,9 @@ export function parseWrap(sentence: string): WrapPart[] {
   return parts;
 }
 
+// a line per row
+export const parseWrapLines = (sentence: string) => sentence.split('\n').filter((l) => l.trim()).map(parseWrap);
+
 // how the sentence reads with the marks taken off (for length, and discord)
 export const plainText = (parts: WrapPart[]) =>
   parts.map((p) => ('text' in p ? p.text : 'fact' in p ? p.fact : `${p.stars} stars`)).join('');
@@ -57,6 +60,12 @@ export function checkWrap(sentence: string, facts: WeekFacts): string[] {
 
   if (plain.length < MIN_LENGTH || plain.length > MAX_LENGTH)
     problems.push(`It's ${plain.length} characters; keep it between ${MIN_LENGTH} and ${MAX_LENGTH}.`);
+  const lines = sentence.split('\n').filter((l) => l.trim());
+  if (lines.length < 2 || lines.length > 4) problems.push(`Write two to four lines, not ${lines.length}.`);
+  for (const line of lines) {
+    const length = plainText(parseWrap(line)).length;
+    if (length > 100) problems.push(`A line is ${length} characters; keep each under 90.`);
+  }
   if (!/\bI\b|\bI’|\bI'|\bmy\b/i.test(plain)) problems.push('Write it in first person, with "I" or "my".');
   if (/\p{Extended_Pictographic}/u.test(sentence)) problems.push('No emoji.');
   if (/[*_#`]|\[\[|\]\]/.test(parts.filter((p) => 'text' in p).map((p) => (p as { text: string }).text).join('')))

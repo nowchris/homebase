@@ -5,8 +5,7 @@
   redo asks haiku again, which takes a few seconds, so it says "working
   on it" first (discord's 3-second rule) and edits the message after.
 */
-import { draftMessage, forDiscord, publish, rewriteDraft } from '../wrap/draft';
-import { parseWrap } from '../wrap/check';
+import { draftMessage, publish, quoted, rewriteDraft } from '../wrap/draft';
 
 const UPDATE = 7; // edit the message the button is on
 const DEFER_UPDATE = 6; // "working on it", edit later
@@ -24,7 +23,7 @@ export async function pressButton(
     return {
       type: UPDATE,
       data: {
-        content: `**Weekly wrap · ${label}** · ✅ published\n> ${forDiscord(parseWrap(sentence))}`,
+        content: `**Weekly wrap · ${label}** · ✅ published\n${quoted(sentence)}`,
         components: [],
         allowed_mentions: { parse: [] },
       },
