@@ -28,6 +28,7 @@ import { latestRated, nextVideo } from '../lib/intro';
 import { solvedTrio } from '../lib/solved-trio';
 import { currentBrew } from '../lib/brewing';
 import Brewing from '../components/Brewing/Brewing.astro';
+import Parade from '../components/Parade/Parade.astro';
 
 export const prerender = false;
 
@@ -89,6 +90,8 @@ const rows = stats.map((s) => {
     <!-- renders nothing: it polls now playing for the intro and the listened row -->
     <NowPlaying client:load />
     <Intro client:load initialNow={initialNow} lastSeen={lastGame} film={film} video={video} />
+    <!-- a divider of pixel sprites that run along as you scroll -->
+    <Parade />
     <header class="window" id="now">
       <p class="window__dates">{short(windows.from)} – {short(windows.to)}</p>
       <h1 class="window__title">In the last <span class="window__days">{WINDOW_DAYS} days</span> I’ve…</h1>
