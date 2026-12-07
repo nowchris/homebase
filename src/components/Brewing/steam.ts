@@ -48,6 +48,8 @@ export interface Steam {
   stop(): void;
 }
 
+const GUST_LASTS = 3.6; // seconds for one breath to come and go
+const smooth = (t: number) => t * t * (3 - 2 * t);
 const RISE = 26; // px per second: slow, like steam, not a kettle
 const LIFE = 32; // seconds a point lasts (long enough to climb the canvas)
 const EMIT_EVERY = 0.09; // seconds between points on a thread
@@ -67,7 +69,8 @@ export function startSteam(canvas: HTMLCanvasElement, rgb: string, options: Stea
   let lastScroll = scrollY;
   let lean = 0; // from scrolling, px at the top of the canvas
   let swept = 0; // from a gust: how far left everything has been blown
-  let sweepSpeed = 0;
+  let gustAge = -1; // seconds since the last gust, -1 when there isn't one
+  let stir = 0; // 0..1, how hard the gust is pushing right now
   let hold = 0; // seconds before threads start again after a gust
   let nextThread = 0;
   let ceiling: number | null = null; // px above the rim, refreshed each frame
@@ -126,7 +129,12 @@ export function startSteam(canvas: HTMLCanvasElement, rgb: string, options: Stea
     // under the ceiling it billows: rolling down and back as it spreads,
     // thicker the further it's gone, like smoke curling under a shelf
     const roll = pooled * (10 + 16 * Math.sin(spread * 0.025 + clock * 0.5 + s.phase)) * pooled;
-    const x = width / 2 + wave * (1 - pooled * 0.7) + s.drift * k + spread + lean * k * k + swept * (0.4 + k);
+    // a gust doesn't slide the steam over like a sheet: the top goes first,
+    // each thread gets its own share, and it tumbles a little as it goes
+    const share = 0.75 + 0.5 * Math.sin(s.phase * 5);
+    const tumble = stir * 22 * k * Math.sin(h * 0.025 + s.phase * 4 + clock * 1.7);
+    const x =
+      width / 2 + wave * (1 - pooled * 0.7) + s.drift * k + spread + lean * k * k + swept * share * (0.25 + k * k) + tumble;
     return { x, y: height - 6 - h + roll, k: Math.max(k, pooled) };
   };
 
@@ -142,14 +150,18 @@ export function startSteam(canvas: HTMLCanvasElement, rgb: string, options: Stea
     lean = Math.max(-90, Math.min(90, lean + moved * 0.8));
     lean *= Math.pow(0.25, dt);
 
-    // a gust carries everything off to the left, then lets go
-    if (sweepSpeed) {
-      swept += sweepSpeed * dt;
-      sweepSpeed *= Math.pow(0.5, dt);
-      if (swept < -width) {
+    // a gust is a breath: it swells, pushes for a moment, and trails off,
+    // carrying the steam left and thinning it out as it goes
+    if (gustAge >= 0) {
+      gustAge += dt;
+      const p = Math.min(gustAge / GUST_LASTS, 1);
+      stir = Math.pow(Math.sin(Math.PI * p), 1.5);
+      swept -= stir * width * 0.3 * dt;
+      if (p >= 1) {
         strands.length = 0;
         swept = 0;
-        sweepSpeed = 0;
+        stir = 0;
+        gustAge = -1;
       }
     }
     hold = Math.max(0, hold - dt);
@@ -163,11 +175,12 @@ export function startSteam(canvas: HTMLCanvasElement, rgb: string, options: Stea
     ceiling = options.ceiling?.() ?? null;
     ctx.clearRect(0, 0, width, height);
     ctx.lineCap = 'round';
-    const thin = 1 - Math.min(Math.abs(swept) / (width * 0.5), 1); // a gust thins it out
+    // a gust thins it out as it carries it off
+    const thin = gustAge < 0 ? 1 : 1 - smooth(Math.min(Math.max(gustAge / GUST_LASTS - 0.2, 0) / 0.7, 1));
 
     for (let i = strands.length - 1; i >= 0; i--) {
       const s = strands[i];
-      if (!sweepSpeed) emit(s);
+      if (gustAge < 0) emit(s);
       // drop points that have risen out or faded
       while (s.births.length && clock - s.births[0] > LIFE) s.births.shift();
       if (!s.births.length && clock - s.started >= s.emitFor) {
@@ -236,9 +249,9 @@ export function startSteam(canvas: HTMLCanvasElement, rgb: string, options: Stea
 
   return {
     gust() {
-      sweepSpeed = -width * 2.2;
-      hold = 1.6;
-      nextThread = clock + 1.6;
+      gustAge = 0;
+      hold = GUST_LASTS * 0.8;
+      nextThread = clock + hold;
     },
     setFlow(next) {
       flow = next;
