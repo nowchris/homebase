@@ -4,9 +4,15 @@
   strand is a trail of points let off the rim one after another, and every
   point's sideways position comes from its height and the time
   (x = a slow sine of both), so the whole thread bends into lazy s-curves
-  that drift. a thread is thin and bright near the cup and gets wider and
-  fainter as it climbs, until it's gone about half a screen up. a new one
-  starts every couple of seconds, so there are only ever a few.
+  that drift. each thread is soft (wide, faint strokes on a blurred
+  canvas) and thins out in patches along its length, so it reads as a
+  broken wisp rather than a line. a new one starts every couple of
+  seconds, so there are only ever a few.
+
+  it knows what's above it: given a ceiling (the bottom of the last stat
+  bar), a thread that reaches it flattens out underneath and spreads
+  sideways along it, curling and fading, the way smoke pools under a
+  shelf. without a ceiling it simply rises until it fades.
 
   scrolling pushes on it like moving the cup through still air: the
   threads lean back against the scroll, more the higher they are, and
@@ -26,7 +32,13 @@ interface Strand {
   emitFor: number; // how long it keeps leaving the rim
   phase: number;
   drift: number; // which way, and how much, it leans as it rises
+  side: number; // which way it spreads under a ceiling: -1 or 1
   births: number[]; // when each of its points left the rim
+}
+
+export interface SteamOptions {
+  // how far above the rim the ceiling is, in px, or null for open air
+  ceiling?: () => number | null;
 }
 
 export interface Steam {
@@ -42,7 +54,7 @@ const EMIT_EVERY = 0.09; // seconds between points on a thread
 const NEW_THREAD_EVERY = 2.2; // seconds between threads at full flow
 const THREAD_LASTS = [4, 8]; // seconds a thread keeps rising from the rim
 
-export function startSteam(canvas: HTMLCanvasElement, rgb: string): Steam {
+export function startSteam(canvas: HTMLCanvasElement, rgb: string, options: SteamOptions = {}): Steam {
   const ctx = canvas.getContext('2d')!;
   const strands: Strand[] = [];
   let flow = 1;
@@ -58,6 +70,7 @@ export function startSteam(canvas: HTMLCanvasElement, rgb: string): Steam {
   let sweepSpeed = 0;
   let hold = 0; // seconds before threads start again after a gust
   let nextThread = 0;
+  let ceiling: number | null = null; // px above the rim, refreshed each frame
 
   const resize = () => {
     const dpr = Math.min(devicePixelRatio || 1, 2);
@@ -74,6 +87,7 @@ export function startSteam(canvas: HTMLCanvasElement, rgb: string): Steam {
       emitFor: THREAD_LASTS[0] + Math.random() * (THREAD_LASTS[1] - THREAD_LASTS[0]),
       phase: Math.random() * Math.PI * 2,
       drift: (Math.random() - 0.5) * 50,
+      side: Math.random() < 0.5 ? -1 : 1,
       births: [],
     });
 
@@ -85,16 +99,35 @@ export function startSteam(canvas: HTMLCanvasElement, rgb: string): Steam {
   };
 
   // where a point is: up by its age, across by a couple of slow waves of
-  // height and time (shared along the thread, so it bends as one)
+  // height and time (shared along the thread, so it bends as one). past
+  // the ceiling, the extra rise turns sideways: it squashes up against the
+  // underside and spreads out along it, fading as it goes
   const at = (s: Strand, born: number) => {
     const age = clock - born;
-    const h = RISE * age * (1 - age / (LIFE * 2.6)); // eases off as it cools
-    const k = h / height; // 0 at the rim, 1 at the top
+    let h = RISE * age * (1 - age / (LIFE * 2.6)); // eases off as it cools
+    let spread = 0;
+    let pooled = 0; // 0 in open air, up to 1 once it's spread out under the ceiling
+    // it starts to feel the ceiling a little below it, so it bends over in a
+    // curve rather than a corner
+    const bend = 70;
+    if (ceiling !== null && h > ceiling - bend) {
+      const over = h - (ceiling - bend);
+      h = ceiling - bend + (bend - 10) * (1 - Math.exp(-over / 55));
+      spread = s.side * (over * over) / (over + 60) * 1.15;
+      pooled = Math.min(over / 170, 1);
+    }
+    // how tall its world is: the ceiling if there is one, so the sway
+    // reaches full width before it gets there
+    const room = ceiling ?? height;
+    const k = Math.min(h / room, 1); // 0 at the rim, 1 at the top
     const wave =
       Math.sin(h * 0.022 - clock * 0.55 + s.phase) * (3 + 34 * k) +
       Math.sin(h * 0.009 + clock * 0.3 + s.phase * 1.7) * (2 + 22 * k);
-    const x = width / 2 + wave + s.drift * k + lean * k * k + swept * (0.4 + k);
-    return { x, y: height - 6 - h, k };
+    // under the ceiling it billows: rolling down and back as it spreads,
+    // thicker the further it's gone, like smoke curling under a shelf
+    const roll = pooled * (10 + 16 * Math.sin(spread * 0.025 + clock * 0.5 + s.phase)) * pooled;
+    const x = width / 2 + wave * (1 - pooled * 0.7) + s.drift * k + spread + lean * k * k + swept * (0.4 + k);
+    return { x, y: height - 6 - h + roll, k: Math.max(k, pooled) };
   };
 
   const tick = (now: number) => {
@@ -127,6 +160,7 @@ export function startSteam(canvas: HTMLCanvasElement, rgb: string): Steam {
       nextThread = clock + (NEW_THREAD_EVERY / flow) * (0.7 + Math.random() * 0.6);
     }
 
+    ceiling = options.ceiling?.() ?? null;
     ctx.clearRect(0, 0, width, height);
     ctx.lineCap = 'round';
     const thin = 1 - Math.min(Math.abs(swept) / (width * 0.5), 1); // a gust thins it out
@@ -147,19 +181,21 @@ export function startSteam(canvas: HTMLCanvasElement, rgb: string): Steam {
       for (let j = 1; j < pts.length; j++) {
         const a = pts[j - 1];
         const b = pts[j];
-        if (b.y < -10) continue;
+        if (b.y < -10 || b.x < -40 || b.x > width + 40) continue;
         const k = (a.k + b.k) / 2;
         const fade = Math.min(1, (1 - k) * 8, k * 30 + 0.15);
-        const alpha = fade * (1 - k) * 0.38 * thin;
-        if (alpha < 0.01) continue;
+        // patchy along its length, so it breaks up like real steam
+        const patch = 0.55 + 0.45 * Math.sin(j * 0.06 + s.phase * 3 - clock * 0.4);
+        const alpha = fade * (1 - k) * 0.4 * thin * patch;
+        if (alpha < 0.008) continue;
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
         ctx.lineTo(b.x, b.y);
-        ctx.strokeStyle = `rgba(${rgb}, ${alpha * 0.16})`;
-        ctx.lineWidth = 6 + 22 * k;
+        ctx.strokeStyle = `rgba(${rgb}, ${alpha * 0.22})`;
+        ctx.lineWidth = 9 + 30 * k;
         ctx.stroke();
-        ctx.strokeStyle = `rgba(${rgb}, ${alpha})`;
-        ctx.lineWidth = 0.8 + 3.5 * k;
+        ctx.strokeStyle = `rgba(${rgb}, ${alpha * 0.6})`;
+        ctx.lineWidth = 2.5 + 7 * k;
         ctx.stroke();
       }
     }
