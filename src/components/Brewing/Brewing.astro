@@ -100,7 +100,7 @@ const label = lines.map((line) => line.map((w) => w.text).join(' ')).join('. ');
     let running: Animation[] = [];
 
     // the plume (unless motion's turned down, when the css wisps stay instead)
-    const steam = calm ? null : startSteam(aside.querySelector('canvas')!, 'rgba(227, 232, 255, 1)');
+    const steam = calm ? null : startSteam(aside.querySelector('canvas')!, '227, 232, 255');
     if (steam) aside.classList.add('has-steam');
 
     // the note floats above the heading line, centred on the cup (nudged
