@@ -1,21 +1,16 @@
 ---
 /*
-  how i'd build this: a steaming cup right after "selected work". tap it
-  and "fueled by [bean] coffee from [roaster] since [day]" rises out of
-  the steam above it, from my last /brew in discord (src/discord/brew.ts).
-  tap again, or anywhere else, and it clears like smoke.
+  how i'd build this: a coffee cup right after "selected work", with real
+  steam rising off it, about half a screen tall, that drags and swirls
+  when you scroll (steam.ts, a little particle system on a canvas). tap
+  the cup and a breath from the right blows the steam away to the left;
+  "fueled by [bean] coffee from [roaster] since [day]" appears behind it,
+  right to left, as the gust passes. tap again, or anywhere else, and the
+  words fade and the steam comes back. the note is my last /brew in
+  discord (src/discord/brew.ts).
 
-  the smoke: every letter is its own span. opening, each one starts down
-  near the cup, blurred, spread out and faint, and drifts up into place
-  on its own clock, the letters nearest the cup first, so the words
-  condense out of the steam rather than sharpen all at once. a soft haze
-  blooms out of the cup behind them, which also keeps the words readable
-  over whatever sits above. closing runs the other way: letters lift,
-  blur and thin out on their own clocks, and the haze rises away.
-
-  the cup is an inline svg, its wisps loop in css, and the letters are
-  animated with the web animations api (no library). reduced motion gets
-  a plain fade. with no brew saved, it renders nothing.
+  reduced motion: no canvas, just the cup's three little css wisps, and
+  the note fades in and out.
 */
 import type { Brew } from '../../lib/brewing';
 
@@ -58,6 +53,7 @@ const label = lines.map((line) => line.map((w) => w.text).join(' ')).join('. ');
   brew && (
     <div class="brewing" data-brewing>
       <button type="button" class="brewing__button" aria-expanded="false" aria-controls="brewing-note" aria-label="What coffee I’m drinking">
+        <canvas class="brewing__plume" aria-hidden="true"></canvas>
         <svg class="brewing__cup" viewBox="0 0 32 32" aria-hidden="true">
           <g class="brewing__steam" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
             <path d="M10 11c-1.6-2 1.6-3 0-5" />
@@ -90,6 +86,8 @@ const label = lines.map((line) => line.map((w) => w.text).join(' ')).join('. ');
 }
 
 <script>
+  import { startSteam } from './steam';
+
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const rand = (min: number, max: number) => min + Math.random() * (max - min);
 
@@ -100,6 +98,10 @@ const label = lines.map((line) => line.map((w) => w.text).join(' ')).join('. ');
     const letters = [...aside.querySelectorAll<HTMLElement>('.brewing__ch')];
     let open = false;
     let running: Animation[] = [];
+
+    // the plume (unless motion's turned down, when the css wisps stay instead)
+    const steam = calm ? null : startSteam(aside.querySelector('canvas')!, 'rgba(227, 232, 255, 1)');
+    if (steam) aside.classList.add('has-steam');
 
     // the note floats above the heading line, centred on the cup (nudged
     // back inside the column when the cup is near an edge); the haze grows
@@ -122,37 +124,38 @@ const label = lines.map((line) => line.map((w) => w.text).join(' ')).join('. ');
     function show() {
       stop();
       note.hidden = false;
-      const cup = place();
+      place();
       if (calm) {
         running = [note.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, fill: 'both' })];
         return;
       }
+      // the breath: the steam blows off to the left, and a thinner stream follows
+      steam?.gust();
+      steam?.setFlow(0.3);
+
+      // the haze sweeps in from the right with the gust
       running.push(
         haze.animate(
           [
-            { opacity: 0, transform: 'translateY(30px) scale(0.2)' },
+            { opacity: 0, transform: 'scaleX(0.1)' },
             { opacity: 0.95, transform: 'none' },
           ],
-          { duration: 900, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'both' }
+          { duration: 700, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'both' }
         )
       );
-      // each letter starts back toward the cup, blurred and spread, and rises
-      // into place; the farther from the cup, the later it arrives
-      const spots = letters.map((ch) => ({ x: ch.offsetLeft + ch.offsetWidth / 2, y: ch.offsetTop }));
-      const far = Math.max(...spots.map((p) => Math.hypot(p.x - cup.x, p.y - cup.y)), 1);
+      // letters appear right to left as the gust passes them, each one
+      // blown in from the right and settling out of a blur
+      const xs = letters.map((ch) => ch.offsetLeft + ch.offsetWidth / 2);
+      const right = Math.max(...xs);
+      const span = Math.max(right - Math.min(...xs), 1);
       letters.forEach((ch, i) => {
-        const p = spots[i];
-        const dist = Math.hypot(p.x - cup.x, p.y - cup.y) / far;
-        const dx = (cup.x - p.x) * rand(0.25, 0.45) + rand(-10, 10);
-        const dy = rand(18, 34);
         running.push(
           ch.animate(
             [
-              { opacity: 0, filter: 'blur(9px)', transform: `translate(${dx}px, ${dy}px) scale(${rand(1.4, 2)}) rotate(${rand(-25, 25)}deg)` },
-              { opacity: 0.55, filter: 'blur(3px)', transform: `translate(${dx * 0.25}px, ${dy * 0.3}px) scale(1.15)`, offset: 0.6 },
+              { opacity: 0, filter: 'blur(6px)', transform: `translateX(${rand(14, 26)}px) skewX(-12deg)` },
               { opacity: 1, filter: 'blur(0)', transform: 'none' },
             ],
-            { duration: rand(750, 1150), delay: dist * 520 + rand(0, 260), easing: 'cubic-bezier(.25,.6,.3,1)', fill: 'both' }
+            { duration: rand(420, 600), delay: 120 + ((right - xs[i]) / span) * 650, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'both' }
           )
         );
       });
@@ -160,6 +163,7 @@ const label = lines.map((line) => line.map((w) => w.text).join(' ')).join('. ');
 
     function clear() {
       stop();
+      steam?.setFlow(1);
       if (calm) {
         const fade = note.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'both' });
         fade.onfinish = () => (note.hidden = !open ? true : note.hidden);
@@ -285,6 +289,7 @@ const label = lines.map((line) => line.map((w) => w.text).join(' ')).join('. ');
 
   /* the cup is the button: no chrome, a little lift to say "tap me" */
   .brewing__button {
+    position: relative;
     flex: none;
     padding: 2px;
     margin: 0;
@@ -293,9 +298,8 @@ const label = lines.map((line) => line.map((w) => w.text).join(' ')).join('. ');
     background: none;
     color: inherit;
     cursor: pointer;
-    transition: transform var(--dur-quick) var(--ease-spring);
   }
-  .brewing__button:hover {
+  .brewing__button:hover .brewing__cup {
     transform: translateY(-2px) rotate(-6deg);
   }
   .brewing__button:focus-visible {
@@ -303,7 +307,25 @@ const label = lines.map((line) => line.map((w) => w.text).join(' ')).join('. ');
     outline-offset: 2px;
   }
 
+  /* the steam's canvas: centred on the cup, rising from its rim, half a screen tall */
+  .brewing__plume {
+    position: absolute;
+    left: 50%;
+    bottom: 60%;
+    width: 16rem;
+    height: min(55vh, 34rem);
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+
+  /* with the canvas running, the cup's own little wisps step aside */
+  .has-steam .brewing__steam {
+    display: none;
+  }
+
   .brewing__cup {
+    position: relative;
+    transition: transform var(--dur-quick) var(--ease-spring);
     display: block;
     width: 48px;
     height: 48px;
