@@ -1,4 +1,4 @@
-// "weirdly enough my favorite season is summer": a sun rises behind
+// "weirdly enough my favorite season is not winter": a sun rises behind
 // "snow", the word warms up, and the glow breathes.
 import type { FxKit } from '.';
 

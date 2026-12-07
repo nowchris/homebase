@@ -9,7 +9,7 @@
   offset (5 hours in winter, 4 in summer), which is how midnight on the 1st
   turns into an exact instant. no date library, the runtime's Intl does it.
 */
-export const TIME_ZONE = 'America/New_York';
+const TIME_ZONE = 'America/New_York';
 
 // 'YYYY-MM'
 export type MonthKey = `${number}-${string}`;

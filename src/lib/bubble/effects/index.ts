@@ -36,7 +36,7 @@ export interface FxKit {
 const EFFECTS = { swords, snowfall, sunrise, snowden, gradcap, brittany };
 export type EffectName = keyof typeof EFFECTS;
 
-export const OVERLAYS: Overlay[] = ['glow', 'sun', 'cap', 'swordA', 'swordB', 'spark', 'f1', 'f2', 'f3', 'f4', 'f5', 'strike', 'britt', 'caret', 'den'];
+const OVERLAYS: Overlay[] = ['glow', 'sun', 'cap', 'swordA', 'swordB', 'spark', 'f1', 'f2', 'f3', 'f4', 'f5', 'strike', 'britt', 'caret', 'den'];
 
 export function playEffect(name: EffectName, kit: Omit<FxKit, 'tl'>) {
   const tl = gsap.timeline();

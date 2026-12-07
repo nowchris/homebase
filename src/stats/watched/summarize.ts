@@ -22,13 +22,13 @@ export interface Watch {
 }
 
 // 3.5 -> ★★★½
-export function stars(rating: number | null) {
+function stars(rating: number | null) {
   if (!rating) return 'No rating';
   return '★'.repeat(Math.floor(rating)) + (rating % 1 ? '½' : '');
 }
 
 // the review up to its first sentence, trimmed to fit the card
-export function firstLine(review: string) {
+function firstLine(review: string) {
   const line = review.split(/(?<=[.!?])\s|\n/)[0].trim();
   return line.length > FIRST_LINE_MAX ? `${line.slice(0, FIRST_LINE_MAX - 1).trimEnd()}…` : line;
 }

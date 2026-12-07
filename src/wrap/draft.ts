@@ -27,7 +27,7 @@ const GREEN = 3;
 const GREY = 2;
 
 // how the sentence looks in discord: names in bold, ratings as stars
-export function forDiscord(parts: WrapPart[]) {
+function forDiscord(parts: WrapPart[]) {
   return parts
     .map((p) => ('text' in p ? p.text : 'fact' in p ? `**${p.fact}**` : `${'★'.repeat(Math.floor(p.stars))}${p.stars % 1 ? '½' : ''}`))
     .join('');

@@ -106,6 +106,7 @@
      space invader marching after the game i'm in. each opens a small pill
      on hover, or on focus/tap (tabindex makes it reachable on a phone) -->
 {#snippet equalizer()}
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex (focusable on purpose: a tap or tab opens its pill) -->
   <span class="intro__live" tabindex="0" role="img" aria-label="Listening right now, via stats.fm"
     ><span class="intro__sprite intro__eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span
     ><span class="intro__pill" aria-hidden="true"><strong>Listening right now</strong>via stats.fm</span
@@ -113,6 +114,7 @@
 {/snippet}
 
 {#snippet invader()}
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex (focusable on purpose: a tap or tab opens its pill) -->
   <span class="intro__live" tabindex="0" role="img" aria-label="I’m literally playing right now{playingFor ? `, for ${playingFor}` : ''}, according to Discord"
     ><svg class="intro__sprite intro__invader" viewBox="0 0 11 8" aria-hidden="true"
       ><path class="intro__invader-a" d="M2 0h1v1h-1zM8 0h1v1h-1zM3 1h1v1h-1zM7 1h1v1h-1zM2 2h7v1h-7zM1 3h2v1h-2zM4 3h3v1h-3zM8 3h2v1h-2zM0 4h11v1h-11zM0 5h1v1h-1zM2 5h7v1h-7zM10 5h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM3 7h2v1h-2zM6 7h2v1h-2z" /><path class="intro__invader-b" d="M2 0h1v1h-1zM8 0h1v1h-1zM0 1h1v1h-1zM3 1h1v1h-1zM7 1h1v1h-1zM10 1h1v1h-1zM0 2h1v1h-1zM2 2h7v1h-7zM10 2h1v1h-1zM0 3h3v1h-3zM4 3h3v1h-3zM8 3h3v1h-3zM0 4h11v1h-11zM1 5h9v1h-9zM2 6h1v1h-1zM8 6h1v1h-1zM1 7h1v1h-1zM9 7h1v1h-1z" /></svg

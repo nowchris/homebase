@@ -50,7 +50,7 @@ export interface WeekFacts {
 }
 
 // monday 12 am eastern of the week `now` falls in
-export function weekStart(now: Date): string {
+function weekStart(now: Date): string {
   const today = easternDay(now);
   const weekday = new Date(`${today}T12:00:00Z`).getUTCDay(); // 0 = sunday
   return addDays(today, -((weekday + 6) % 7));

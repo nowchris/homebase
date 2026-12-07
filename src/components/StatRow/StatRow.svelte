@@ -1,15 +1,15 @@
 <script lang="ts">
   /*
     how i'd build this: one row of the snow report. the props are the whole
-    contract: whatever the season's summary says, this renders. it never
+    contract: whatever the 60-day window says, this renders. it never
     calls an api itself, so every number on screen traces back to D1.
 
     from scratch you'd write a function that takes these values and returns
     html. a svelte component is that function, plus reactivity: change a prop
     and only the parts that use it re-render.
 
-    layout, top to bottom: label + note | "% of my busiest season",
-    then the big stat (with a "+N" for the last 24 hours), then the
+    layout, top to bottom: label + note | "+24% vs the 60 days before"
+    (on phones that rides in the card as a pill instead), then the big stat (with a "+N" for the last 24 hours), then the
     bar. the marker at the end of the bar opens the highlight card.
     the size of the big stat is set by the parent list (see StatList.svelte);
     its width and weight come from `percent`, bounce.ts animates it in and
@@ -54,15 +54,19 @@
   // compare against yet ("tracking since"), where it sits in the middle
   const strength = $derived(prevAt === null ? 50 : percent);
   const grew = $derived(hasData && delta !== null && delta > 0);
+  // the props as the page rendered them. a row's numbers don't change after
+  // load (live bumps come through the live store), so these start from it
+  const initial = untrack(() => ({ value, delta, stat, grew: hasData && delta !== null && delta > 0 }));
+  const firstGrowth = initial.grew ? initial.delta! : 0;
   // the number on screen; tick.ts walks it up from yesterday's total
-  let shown = $state(value ?? 0);
+  let shown = $state(initial.value ?? 0);
   // the floating "+N": what it says right now (yesterday's growth, then each live bump)
-  let popText = $state(delta !== null && delta > 0 ? delta : 0);
+  let popText = $state(firstGrowth);
   // everything gained since yesterday, for screen readers, which don't see the float
-  let gained = $state(delta !== null && delta > 0 ? delta : 0);
+  let gained = $state(firstGrowth);
   const unitWord = $derived(shown === 1 ? unit[0] : unit[1]);
 
-  // a quiet season reads narrow and light, a busy one wide and heavy
+  // a quiet stretch reads narrow and light, a busy one wide and heavy
   const shape = $derived({
     stretch: hasData ? 50 + strength : 80,
     weight: hasData ? 350 + 5.5 * strength : 300,
@@ -105,7 +109,7 @@
           title: liveGame.name,
           sub: liveGame.details ?? '',
           meta: playingFor,
-          // most games give discord no art; if it's the season's most played
+          // most games give discord no art; if it's the window's most played
           // game, the highlight already has its steam header
           image: liveGame.image ?? (highlight?.title.toLowerCase() === liveGame.name.toLowerCase() ? highlight.image : null),
           url: null,
@@ -150,9 +154,9 @@
     shows the real total again. it only happens while someone has the page
     open, because that's the only time it polls.
   */
-  let target = value ?? 0;
+  let target = initial.value ?? 0;
   // the "since yesterday" count-up hasn't played yet; until it does, it carries live updates too
-  let ticked = !(hasData && delta !== null && delta > 0);
+  let ticked = !initial.grew;
   $effect(() => {
     const total = (value ?? 0) + live.heard;
     if (stat !== 'listened' || !hasData || total <= target) return;
@@ -172,7 +176,7 @@
   // the card sits to the right of the marker in the first half of the bar,
   // to its left in the second half, so it never runs off the edge
   const cardSide = $derived(percent > 50 ? 'left' : 'right');
-  const cardId = `highlight-${stat}`;
+  const cardId = `highlight-${initial.stat}`;
 
   /*
     the solved row's three bubbles: they fly out of the marker and settle
@@ -544,6 +548,8 @@
               style:--x="{spots[i]?.x ?? 0}px"
               style:--y="{spots[i]?.y ?? 0}px"
               style:--delay="{i * 45}ms"
+              role="group"
+              aria-label={bubble.kicker}
               onmouseenter={hoverOpen}
               onmouseleave={hoverClose}
             >
@@ -563,6 +569,7 @@
         <div
           id={cardId}
           class="stat-row__card"
+          tabindex="-1"
           bind:this={cardEl}
           data-side={cardSide}
           style:--at="{percent}%"

@@ -16,7 +16,7 @@ import { LETTERBOXD_USER, RUN_HOUR, RUN_MINUTE, TIMEOUT_MS } from './knobs';
 import { parseFeed } from './rss';
 import { summarizeWatched, type Watch } from './summarize';
 
-export async function resummarizeWatched(db: D1Database, months: string[]) {
+async function resummarizeWatched(db: D1Database, months: string[]) {
   const statements = await Promise.all(
     months.map(async (month) => {
       const { results } = await db

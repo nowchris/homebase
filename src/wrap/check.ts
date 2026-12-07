@@ -21,7 +21,7 @@
 import { MAX_LENGTH, MIN_LENGTH } from './knobs';
 import type { WeekFacts } from './facts';
 
-export const KINDS = ['listened', 'watched', 'played', 'solved', 'saved', 'wished', 'brewed'] as const;
+const KINDS = ['listened', 'watched', 'played', 'solved', 'saved', 'wished', 'brewed'] as const;
 export type Kind = (typeof KINDS)[number];
 
 export type WrapPart = { text: string } | { fact: string; kind: Kind } | { stars: number };
@@ -42,11 +42,8 @@ export function parseWrap(sentence: string): WrapPart[] {
   return parts;
 }
 
-// a line per row
-export const parseWrapLines = (sentence: string) => sentence.split('\n').filter((l) => l.trim()).map(parseWrap);
-
 // how the sentence reads with the marks taken off (for length, and discord)
-export const plainText = (parts: WrapPart[]) =>
+const plainText = (parts: WrapPart[]) =>
   parts.map((p) => ('text' in p ? p.text : 'fact' in p ? p.fact : `${p.stars} stars`)).join('');
 
 const norm = (s: string) => s.toLowerCase().replace(/[’']/g, "'");

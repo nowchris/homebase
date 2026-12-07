@@ -16,9 +16,6 @@ export const MODEL = 'claude-haiku-5-5';
 // tries before giving up when the sentence doesn't check out against the facts
 export const ATTEMPTS = 3;
 
-// how long a published wrap stays the intro before the live sentence returns
-export const SHOW_FOR_DAYS = 9;
-
 // the sentence's length limits, in characters (the live one runs ~150–250)
 export const MIN_LENGTH = 80;
 export const MAX_LENGTH = 320;

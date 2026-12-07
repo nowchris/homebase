@@ -1,7 +1,7 @@
 /*
   how i'd build this: the nightly collector only looks at this month (and
-  last month on the 1st). "% of my busiest season" needs every month
-  before that too, and that's too many stats.fm calls for one worker run,
+  last month on the 1st). the monthly summaries (and the highlights that
+  come from them) need every month before that too, and that's too many stats.fm calls for one worker run,
   so this fills them in once from my laptop.
 
   it walks month by month from 2010 to now, asking stats.fm the same two
