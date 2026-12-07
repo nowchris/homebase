@@ -30,6 +30,9 @@
 .intro__fact[data-kind='listened'] { --fact-color: var(--color-listened); }
 .intro__fact[data-kind='watched'] { --fact-color: var(--color-watched); }
 .intro__fact[data-kind='saved'] { --fact-color: var(--color-saved); }
+.intro__fact[data-kind='solved'] { --fact-color: var(--color-solved); }
+.intro__fact[data-kind='wished'] { --fact-color: var(--color-wished); }
+.intro__fact[data-kind='brewed'] { --fact-color: var(--color-saved); }
 
 a.intro__fact:hover,
 a.intro__fact:focus-visible {

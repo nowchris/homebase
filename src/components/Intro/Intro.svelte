@@ -10,6 +10,11 @@
   legend for the rows below it. while something is playing right now,
   that word beats like the live markers do.
 
+  the weekly wrap (src/wrap) takes over the sentence once i publish one:
+  the week in superlatives, written by haiku from real numbers and
+  checked against them. while i'm in a game or playing music right now,
+  the live sentence comes back, sprites and all.
+
   from scratch: the same sentence built with template strings and
   innerHTML, re-run whenever the poll or the socket brings something new.
 -->
@@ -17,6 +22,7 @@
   import type { NowPlaying, Track } from '../../lib/now-playing';
   import type { LastSeen } from '../../lib/last-played';
   import type { NextVideo, RatedFilm } from '../../lib/intro';
+  import type { WrapPart } from '../../wrap/check';
   import { live } from '../../lib/live.svelte';
   import './Intro.css';
 
@@ -25,8 +31,9 @@
     lastSeen: LastSeen | null;     // newest steam game
     film: RatedFilm | null;
     video: NextVideo | null;
+    wrap: WrapPart[] | null;       // this week's published wrap, if there is one
   }
-  let { initialNow, lastSeen, film, video }: Props = $props();
+  let { initialNow, lastSeen, film, video, wrap }: Props = $props();
 
   // song titles carry credits that make the sentence run long:
   // "Last Dance (Prod. GroovyRoom)" → "Last Dance". the link keeps the full title.
@@ -73,6 +80,8 @@
   const song = $derived(listening ? current : (picked ?? current));
   const artist = $derived(song ? song.track.artists[0] : '');
   const game = $derived(live.game);
+  // the wrap shows unless something's happening right now
+  const showWrap = $derived(Boolean(wrap?.length) && !game && !listening);
   const seen = $derived(live.ended ?? lastSeen);
 
   // "47 min", "1 hr 12 min", ticking every 30 seconds (shown in the invader's pill)
@@ -130,23 +139,32 @@
   {/if}
 {/snippet}
 
+{#snippet stars(rating: number)}
+  <span class="intro__stars" role="img" aria-label="{rating} out of 5 stars"
+    ><span aria-hidden="true">{'★'.repeat(Math.floor(rating))}</span>{#if rating % 1}<span
+        class="intro__half"
+        aria-hidden="true">★</span
+      >{/if}</span
+  >
+{/snippet}
+
 <p class="intro" aria-live="polite" use:fitFacts>
-  {#if game}
-    I’m currently playing {@render fact(game.name, null, 'played', true)}{#if song}{' '}and {@render music()}{/if}.
-  {:else if seen && song}
-    I was last seen playing {@render fact(seen.name, seen.url, 'played')} and {#if listening}I’m {/if}{@render music()}{#if listening}{' '}right now{/if}.
-  {:else if seen}
-    I was last seen playing {@render fact(seen.name, seen.url, 'played')}.
-  {:else if song}
-    {listening ? 'I’m' : 'I'} {@render music()}.
-  {/if}
-  {#if film || video}
-    {#if film}I recently rated {@render fact(film.title, film.link, 'watched')}
-      <span class="intro__stars" role="img" aria-label="{film.rating} out of 5 stars"
-        ><span aria-hidden="true">{'★'.repeat(Math.floor(film.rating))}</span>{#if film.rating % 1}<span
-            class="intro__half"
-            aria-hidden="true">★</span
-          >{/if}</span
-      >{/if}{#if film && video}{' '}and{/if}{#if video}{film ? ' ' : 'I '}plan to watch a video from {@render fact(video.channel, video.link, 'saved')} next{/if}.
+  {#if showWrap}
+    {#each wrap! as part}{#if 'text' in part}{part.text}{:else if 'fact' in part}{@render fact(part.fact, null, part.kind)}{:else}{@render
+          stars(part.stars)}{/if}{/each}
+  {:else}
+    {#if game}
+      I’m currently playing {@render fact(game.name, null, 'played', true)}{#if song}{' '}and {@render music()}{/if}.
+    {:else if seen && song}
+      I was last seen playing {@render fact(seen.name, seen.url, 'played')} and {#if listening}I’m {/if}{@render music()}{#if listening}{' '}right now{/if}.
+    {:else if seen}
+      I was last seen playing {@render fact(seen.name, seen.url, 'played')}.
+    {:else if song}
+      {listening ? 'I’m' : 'I'} {@render music()}.
+    {/if}
+    {#if film || video}
+      {#if film}I recently rated {@render fact(film.title, film.link, 'watched')}
+        {@render stars(film.rating)}{/if}{#if film && video}{' '}and{/if}{#if video}{film ? ' ' : 'I '}plan to watch a video from {@render fact(video.channel, video.link, 'saved')} next{/if}.
+    {/if}
   {/if}
 </p>

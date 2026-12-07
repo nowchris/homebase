@@ -11,8 +11,9 @@
 import { status } from './status';
 import { krillion } from './krillion';
 import { brew } from './brew';
+import { wrap } from './wrap';
 import type { Command } from './command';
 
 export { Refusal, type Command } from './command';
 
-export const commands: Command[] = [status, krillion, brew];
+export const commands: Command[] = [status, krillion, brew, wrap];

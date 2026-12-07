@@ -8,6 +8,8 @@
   3. a command gets "thinking…" straight away (discord gives up after 3
      seconds), then the real work runs in ctx.waitUntil and edits that
      reply when it's done
+  4. a button press (the weekly wrap's publish and redo) goes to
+     src/discord/buttons.ts, which edits the message the button is on
 
   only my discord account can use it; everyone else gets a polite no.
   replies are ephemeral (only i see them) unless the command posts in the
@@ -21,12 +23,14 @@ import { env } from 'cloudflare:workers';
 import { isFromDiscord } from '../../discord/verify';
 import { commands, Refusal } from '../../discord/commands';
 import { NOT_YOU } from '../../discord/knobs';
+import { pressButton } from '../../discord/buttons';
 
 export const prerender = false;
 
 // discord's numbers for these: https://discord.com/developers/docs/interactions/receiving-and-responding
 const PING = 1;
 const COMMAND = 2;
+const BUTTON = 3;
 const PONG = 1;
 const REPLY = 4;
 const THINKING = 5;
@@ -37,7 +41,7 @@ interface Interaction {
   token: string;
   member?: { user: { id: string } };
   user?: { id: string };
-  data?: { name: string; options?: { name: string; value: string | number | boolean }[] };
+  data?: { name: string; custom_id?: string; options?: { name: string; value: string | number | boolean }[] };
 }
 
 export const POST: APIRoute = async ({ request, locals }) => {
@@ -54,10 +58,27 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
   const interaction = JSON.parse(body) as Interaction;
   if (interaction.type === PING) return Response.json({ type: PONG });
-  if (interaction.type !== COMMAND || !interaction.data) return new Response('unsupported', { status: 400 });
+  if ((interaction.type !== COMMAND && interaction.type !== BUTTON) || !interaction.data)
+    return new Response('unsupported', { status: 400 });
 
   const userId = interaction.member?.user.id ?? interaction.user?.id;
   if (userId !== me) return Response.json({ type: REPLY, data: { content: NOT_YOU, flags: ONLY_ME } });
+
+  if (interaction.type === BUTTON) {
+    const original = `https://discord.com/api/v10/webhooks/${appId}/${interaction.token}/messages/@original`;
+    // slow buttons hand back work whose result replaces the message
+    const later = (work: () => Promise<object>) =>
+      locals.cfContext.waitUntil(
+        work().then((message) =>
+          fetch(original, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(message) })
+        )
+      );
+    try {
+      return Response.json(await pressButton(env, interaction.data.custom_id ?? '', later));
+    } catch (error) {
+      return Response.json({ type: REPLY, data: { content: `❌ ${String(error).slice(0, 300)}`, flags: ONLY_ME } });
+    }
+  }
 
   const command = commands.find((c) => c.definition.name === interaction.data!.name);
   if (!command) return Response.json({ type: REPLY, data: { content: 'Unknown command.', flags: ONLY_ME } });

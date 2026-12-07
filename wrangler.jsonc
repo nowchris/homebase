@@ -35,6 +35,7 @@
 		{ "binding": "DISCORD_APP_ID", "store_id": "1618cbc8b6a74da78ffd72b7789ba551", "secret_name": "DISCORD_APP_ID" },
 		{ "binding": "DISCORD_PUBLIC_KEY", "store_id": "1618cbc8b6a74da78ffd72b7789ba551", "secret_name": "DISCORD_PUBLIC_KEY" },
 		{ "binding": "DISCORD_BOT_TOKEN", "store_id": "1618cbc8b6a74da78ffd72b7789ba551", "secret_name": "DISCORD_BOT_TOKEN" },
-		{ "binding": "DISCORD_USER_ID", "store_id": "1618cbc8b6a74da78ffd72b7789ba551", "secret_name": "DISCORD_USER_ID" }
+		{ "binding": "DISCORD_USER_ID", "store_id": "1618cbc8b6a74da78ffd72b7789ba551", "secret_name": "DISCORD_USER_ID" },
+		{ "binding": "ANTHROPIC_API_KEY", "store_id": "1618cbc8b6a74da78ffd72b7789ba551", "secret_name": "ANTHROPIC_API_KEY" }
 	]
 }
