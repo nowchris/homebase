@@ -104,14 +104,32 @@
     nextPhrase();
   }
 
+  // phones put the bubble under the name, so its tail points up instead
+  const phone = typeof matchMedia === 'function' ? matchMedia('(max-width: 40rem)') : null;
+
   // the bubble's outline: a rounded box with slightly wobbly sides and a
-  // tail pointing back at the name
+  // tail pointing back at the name (left on wide screens, up on phones)
   function drawOutline() {
     const w = bubble.offsetWidth, h = bubble.offsetHeight, r = 14;
     if (!w || !h) return;
     const f = (n: number) => Math.round(n * 10) / 10;
     const ty = Math.min(25, h / 2);
-    const d = [
+    const tx = 30; // where the up-tail sits, under the name
+    const up = [
+      'M', r + 1, 1.2,
+      'L', tx - 8, 1.3,
+      'C', tx - 7, -4, tx - 2.5, -11, tx + 1, -17.5,
+      'C', tx + 2.5, -10.5, tx + 5, -4.5, tx + 8, 1.6,
+      'C', f(w * 0.45), -0.4, f(w * 0.75), 2.2, w - r, 1.1,
+      'Q', w - 0.6, 0.6, w - 1, r,
+      'C', f(w + 0.8), f(h * 0.4), f(w - 1.3), f(h * 0.7), w - 0.6, h - r,
+      'Q', w - 1.1, h - 0.5, w - r, h - 1,
+      'C', f(w * 0.65), h + 0.8, f(w * 0.3), h - 1.3, r + 1, h - 0.6,
+      'Q', 0.6, h - 1.1, 1, h - r,
+      'C', 1.6, f(h * 0.6), 0.4, f(h * 0.3), 1, r,
+      'Q', 1.4, 1.9, r + 1, 1.2,
+    ];
+    const left = [
       'M', r + 2, 1.6,
       'C', f(w * 0.35), -0.4, f(w * 0.7), 2.2, w - r, 1.1,
       'Q', w - 0.6, 0.6, w - 1, r,
@@ -124,7 +142,8 @@
       'C', -10.5, f(ty - 2.5), -4.5, f(ty - 5), 1.6, f(ty - 8),
       'L', 1, r,
       'Q', 1.4, 1.9, r + 9, 1.2,
-    ].join(' ');
+    ];
+    const d = (phone?.matches ? up : left).join(' ');
     outline.setAttribute('width', String(w));
     outline.setAttribute('height', String(h));
     outline.setAttribute('viewBox', `0 0 ${w} ${h}`);
@@ -136,17 +155,20 @@
     gap0 = (el.gap as HTMLElement).offsetWidth;
     const resize = new ResizeObserver(drawOutline);
     resize.observe(bubble);
+    phone?.addEventListener('change', drawOutline);
 
     // wait for the fonts, or the effects measure the fallback font's letters
     document.fonts.ready.then(() => {
       gap0 = (el.gap as HTMLElement).offsetWidth;
-      if (!calm) gsap.fromTo(bubble, { scale: 0, rotation: 12 }, { scale: 1, rotation: 2.2, duration: 0.7, delay: 0.3, ease: 'back.out(2.4)' });
+      if (!calm)
+        gsap.fromTo(bubble, { scale: 0, rotation: 12 }, { scale: 1, rotation: phone?.matches ? 1 : 2.2, duration: 0.7, delay: 0.3, ease: 'back.out(2.4)' });
       typeIn(index);
       restartCycle();
     });
 
     return () => {
       resize.disconnect();
+      phone?.removeEventListener('change', drawOutline);
       clearInterval(typeTimer);
       clearInterval(cycleTimer);
       effect?.kill();

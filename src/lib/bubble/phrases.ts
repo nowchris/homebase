@@ -13,7 +13,7 @@ export interface Phrase {
 export const PHRASES: Phrase[] = [
   { text: 'yes, i’ve seen game of thrones', effect: 'swords' },
   { text: 'like the weather!', effect: 'snowfall' },
-  { text: 'weirdly enough my favorite season is summer', effect: 'sunrise' },
+  { text: 'weirdly enough my favorite season is not winter', effect: 'sunrise' },
   { text: 'fun fact: family trees show it used to be snowden', effect: 'snowden' },
   { text: 'can you believe they mispronounced it at my graduation?', effect: 'gradcap' },
   { text: 'unfortunately not related to brittany', effect: 'brittany' },

@@ -161,31 +161,42 @@
 }
 
 /*
-  phones: there's no room to the right of the name, so the bubble joins
-  the flow beside it and keeps a fixed height, so the page under it
-  doesn't jump as lines of different lengths type in.
+  phones: the bubble drops below the name, full width, with its tail
+  pointing up at the name (the outline is redrawn that way in
+  Wordmark.svelte), so the nav can keep the top row beside the name.
+  it keeps a two-line height, so the page under it doesn't jump as
+  lines of different lengths type in.
 */
 @media (max-width: 40rem) {
   .wordmark {
+    flex: 1 1 auto;
     display: flex;
-    flex-basis: 100%;
+    flex-direction: column;
     align-items: flex-start;
-    gap: 22px;
+    gap: 26px; /* room for the tail */
   }
 
   .wordmark__name {
-    flex: none;
-    padding-top: 9px;
+    font-size: 1.0625rem;
+    white-space: nowrap;
+  }
+
+  .wordmark__sword {
+    width: 24px;
+    height: 24px;
   }
 
   .wordmark__bubble {
     position: relative;
     top: 0;
     left: 0;
-    flex: 0 1 auto;
+    display: flex;
+    align-items: center; /* a one-line phrase sits in the middle, not the top */
+    width: calc(100vw - 2.5rem);
     max-width: none;
-    min-height: 98px;
-    transform: rotate(1.5deg);
+    min-height: 74px;
+    transform: rotate(1deg);
+    transform-origin: 30px -18px;
   }
 
   .wordmark__typed {

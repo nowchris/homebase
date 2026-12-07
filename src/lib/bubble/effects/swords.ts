@@ -5,9 +5,12 @@ import type { FxKit } from '.';
 
 export function swords({ el, box, tl }: FxKit) {
   const c = box('chris');
-  const gapWidth = 50;
+  // a little narrower on phones, where the nav shares the row
+  // (the swords are drawn smaller there too, see Wordmark.css)
+  const gapWidth = innerWidth < 640 ? 34 : 50;
+  const half = (el.swordA as SVGSVGElement).clientWidth / 2 || 16;
   const mid = c.x + c.w + gapWidth / 2;
-  const sx = mid - 16, sy = c.y - 9, ax = sx - 6, bx = sx + 6;
+  const sx = mid - half, sy = c.y + 7 - half, ax = sx - 6 * (half / 16), bx = sx + 6 * (half / 16);
 
   tl.to(el.gap, { width: gapWidth, duration: 0.35, ease: 'power2.out' }, 0)
     .fromTo(el.swordA, { x: ax - 20, y: sy + 2, rotation: -45, scaleX: 1, opacity: 0 }, { x: ax, y: sy, rotation: 0, opacity: 1, duration: 0.38, ease: 'power3.in' }, 0.25)
