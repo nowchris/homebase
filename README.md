@@ -28,7 +28,7 @@ Astro + Svelte 5 + Tailwind 4, running on Cloudflare Workers with a D1 database.
 | `src/discord/` | slash commands, buttons, request verification, posting |
 | `src/wrap/` | the weekly wrap: facts, the Haiku request, the checker, drafts |
 | `src/lib/` | shared helpers: time windows, live state, presence, now playing, the bubble's phrases and effects |
-| `src/components/` | the page's pieces (`StatRow`, `Intro`, `Bubble`, `Brewing`, `Arcade`, `WorkList`) |
+| `src/components/` | the page's pieces (`StatRow`, `Intro`, `Bubble`, `Brewing`, `WorkList`; `Arcade` is shelved, on no page yet) |
 | `src/content/projects/` | the work list, one markdown file per project |
 | `migrations/` | D1 schema, applied in order on deploy |
 | `scripts/` | one-off importers run from my laptop (Letterboxd, stats.fm backfill, Krillion history, the first Steam snapshot) and the NYT job |
