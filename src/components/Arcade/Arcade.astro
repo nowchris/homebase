@@ -1,0 +1,236 @@
+---
+/*
+  how i'd build this: an arcade divider under the intro. a row of pixel
+  aliens hangs over a ship on a dotted ground line, all of it still until
+  you scroll. scrolling marches the formation the old arcade way: a step
+  sideways for every bit of scroll, a wiggle on each step, back the other
+  way at the edges. scrolling down, the ship slides under an alien every
+  few steps and fires; a hit pops it in a burst, and it warps back in a
+  few seconds later.
+
+  the march comes straight from how far down the page you are (a step per
+  STEP_PX), so scrolling back up marches them back. only the shooting
+  needs memory: who's been hit, and when they return.
+
+  reduced motion: everyone stays put, nobody shoots.
+*/
+import { BURST, FORMATION, SHIP, pixels } from './sprites';
+
+const PX = 3; // screen pixels per sprite pixel
+---
+
+<div class="arcade" aria-hidden="true" data-arcade>
+  <div class="arcade__formation">
+    {
+      FORMATION.map((alien) => (
+        <span class="arcade__alien">
+          <svg width={10 * PX} height={8 * PX} viewBox="0 0 10 8" shape-rendering="crispEdges">
+            {alien.frames.map((frame, i) => (
+              <g class={`arcade__frame-${i}`}>
+                {pixels(frame).map(([x, y, fill]) => (
+                  <rect x={x} y={y} width="1" height="1" fill={fill} />
+                ))}
+              </g>
+            ))}
+          </svg>
+          <svg class="arcade__burst" width={10 * PX} height={8 * PX} viewBox="0 0 10 8" shape-rendering="crispEdges">
+            {pixels(BURST).map(([x, y, fill]) => (
+              <rect x={x} y={y} width="1" height="1" fill={fill} />
+            ))}
+          </svg>
+        </span>
+      ))
+    }
+  </div>
+  <span class="arcade__shot"></span>
+  <svg class="arcade__ship" width={9 * PX} height={6 * PX} viewBox="0 0 9 6" shape-rendering="crispEdges">
+    {pixels(SHIP).map(([x, y, fill]) => <rect x={x} y={y} width="1" height="1" fill={fill} />)}
+  </svg>
+  <div class="arcade__ground"></div>
+</div>
+
+<script>
+  const STEP_PX = 28; // page scroll per march step
+  const STEP = 9; // how far the formation moves per step, in screen pixels
+  const FIRE_EVERY = 5; // steps between shots
+  const RESPAWN_MS = 4000;
+
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  for (const arcade of document.querySelectorAll<HTMLElement>('[data-arcade]')) {
+    if (calm) continue;
+    const formation = arcade.querySelector<HTMLElement>('.arcade__formation')!;
+    const aliens = [...arcade.querySelectorAll<HTMLElement>('.arcade__alien')];
+    const ship = arcade.querySelector<SVGElement>('.arcade__ship')!;
+    const shot = arcade.querySelector<HTMLElement>('.arcade__shot')!;
+
+    let lastStep = 0;
+    let shots = 0;
+    let queued = false;
+
+    // the march: a ping-pong between the left edge and the right, a STEP at a time
+    const place = (step: number) => {
+      const room = Math.max(0, arcade.clientWidth - formation.offsetWidth);
+      const span = Math.max(1, Math.floor(room / STEP));
+      const along = step % (span * 2);
+      const x = (along <= span ? along : span * 2 - along) * STEP;
+      formation.style.transform = `translateX(${x}px)`;
+      arcade.dataset.frame = String(step % 2);
+    };
+
+    function fire() {
+      // (on phones the last few are hidden, so only aim at ones on screen)
+      const alive = aliens.filter((a) => a.offsetParent && !a.classList.contains('is-hit'));
+      if (!alive.length) return;
+      // aim at whoever's alive, taking turns along the row
+      const target = alive[shots++ % alive.length];
+      const box = arcade.getBoundingClientRect();
+      const t = target.getBoundingClientRect();
+      const x = t.left + t.width / 2 - box.left;
+      ship.style.transform = `translateX(${x - ship.clientWidth / 2}px)`;
+
+      // the shot leaves once the ship is underneath
+      setTimeout(() => {
+        const from = ship.getBoundingClientRect().top - box.top;
+        const to = t.bottom - box.top;
+        const flight = shot.animate(
+          [
+            { transform: `translate(${x}px, ${from}px)`, opacity: 1 },
+            { transform: `translate(${x}px, ${to}px)`, opacity: 1 },
+          ],
+          { duration: 260, easing: 'linear' }
+        );
+        flight.onfinish = () => {
+          target.classList.add('is-hit');
+          setTimeout(() => target.classList.remove('is-hit'), RESPAWN_MS);
+        };
+      }, 180);
+    }
+
+    const update = () => {
+      queued = false;
+      const step = Math.floor(scrollY / STEP_PX);
+      if (step === lastStep) return;
+      const forward = step > lastStep;
+      lastStep = step;
+      place(step);
+      if (forward && step % FIRE_EVERY === 0) fire();
+    };
+
+    addEventListener(
+      'scroll',
+      () => {
+        if (!queued) requestAnimationFrame(update);
+        queued = true;
+      },
+      { passive: true }
+    );
+    addEventListener('resize', () => place(lastStep));
+    // start under the middle of the formation
+    requestAnimationFrame(() => {
+      const box = arcade.getBoundingClientRect();
+      const mid = aliens[Math.floor(aliens.length / 2)].getBoundingClientRect();
+      ship.style.transform = `translateX(${mid.left + mid.width / 2 - box.left - ship.clientWidth / 2}px)`;
+      lastStep = Math.floor(scrollY / STEP_PX);
+      place(lastStep);
+    });
+  }
+</script>
+
+<style>
+  .arcade {
+    position: relative;
+    height: 7.25rem;
+    margin: 2.5rem 0 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .arcade__formation {
+    display: flex;
+    gap: 1.1rem;
+    width: max-content;
+    padding-top: 0.5rem;
+  }
+
+  .arcade__alien {
+    position: relative;
+    display: block;
+  }
+
+  .arcade__alien svg {
+    display: block;
+  }
+
+  /* the wiggle: frame 0 on even steps, frame 1 on odd */
+  .arcade__frame-1,
+  [data-frame='1'] .arcade__frame-0 {
+    display: none;
+  }
+  [data-frame='1'] .arcade__frame-1 {
+    display: inline;
+  }
+
+  /* a hit: the alien gives way to a burst, which fades; then it warps back in */
+  .arcade__burst {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+  }
+  .arcade__alien.is-hit > svg:first-child {
+    visibility: hidden;
+  }
+  .arcade__alien.is-hit .arcade__burst {
+    animation: arcade-burst 0.45s steps(3) forwards;
+  }
+  .arcade__alien:not(.is-hit) > svg:first-child {
+    animation: arcade-warp 0.5s steps(4);
+  }
+
+  @keyframes arcade-burst {
+    0% { opacity: 1; transform: scale(0.7); }
+    60% { opacity: 1; transform: scale(1.2); }
+    100% { opacity: 0; transform: scale(1.3); }
+  }
+  @keyframes arcade-warp {
+    from { opacity: 0; }
+  }
+
+  .arcade__ship {
+    position: absolute;
+    left: 0;
+    bottom: 0.65rem;
+    transition: transform 0.18s steps(5);
+  }
+
+  /* the shot: a little two-pixel bolt */
+  .arcade__shot {
+    position: absolute;
+    top: 0;
+    left: -1px;
+    width: 3px;
+    height: 9px;
+    background: var(--color-snow);
+    opacity: 0;
+  }
+
+  /* phones: a shorter row, so there's room to march */
+  @media (max-width: 40rem) {
+    .arcade__formation {
+      gap: 0.8rem;
+    }
+    .arcade__alien:nth-child(n + 7) {
+      display: none;
+    }
+  }
+
+  .arcade__ground {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    background: repeating-linear-gradient(90deg, var(--color-frost) 0 3px, transparent 3px 9px);
+    opacity: 0.45;
+  }
+</style>
