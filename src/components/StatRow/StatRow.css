@@ -335,6 +335,8 @@
 
 .stat-row__card[data-side='right']::after { left: calc(var(--notch-at) - 7px); }
 .stat-row__card[data-side='left']::after { right: calc(var(--notch-at) - 7px); }
+/* once measured (StatRow.svelte), the notch goes exactly over the marker */
+.stat-row__card[style*='--notch-x']::after { left: calc(var(--notch-x) - 7px); right: auto; }
 
 .stat-row__card-body {
   position: relative;

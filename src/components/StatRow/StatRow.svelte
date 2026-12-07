@@ -197,19 +197,9 @@
     // a bubble's centre x, kept 12px inside the screen
     const onScreen = (x: number, w: number) => Math.min(Math.max(cx + x - w / 2, 12), width - 12 - w) + w / 2 - cx;
 
-    if (width < 640) {
-      // a phone: a column above the marker, nearest first, each as tall as it is
-      let y = -(nodeR + 12);
-      spots = sizes.map(({ w, h }) => {
-        const spot = { x: onScreen(0, w), y: y - h / 2 };
-        y -= h + 10;
-        return spot;
-      });
-      return;
-    }
-
-    // mid-bar the arc points straight up; near an end it leans away from the edge
-    const room = 260;
+    // mid-bar the arc points straight up; near an end it leans away from the
+    // edge. "near" scales with the screen, so phones get the same arc
+    const room = Math.min(260, width * 0.4);
     const aim = cx < room ? -20 : width - cx < room ? -160 : -90; // degrees, screen y points down
     const angles = trio.map((_, i) => ((aim + (i - (trio.length - 1) / 2) * SPREAD) * Math.PI) / 180);
     const radii = trio.map(() => NEAR);
@@ -245,6 +235,28 @@
 
   let valueEl: HTMLElement;
   let popEl: HTMLElement | undefined = $state();
+  let cardEl: HTMLElement | undefined = $state();
+
+  /*
+    the card's notch sits over the marker. css gets it right while the card
+    can line up with the marker, but on a phone a mid-bar card is pushed
+    sideways to stay on screen, and the notch would point beside the node.
+    so once the card is open, measure where the marker really is from the
+    card's left edge and put the notch there.
+  */
+  $effect(() => {
+    if (!open || !cardEl || !markerEl) return;
+    const card = cardEl, marker = markerEl;
+    const place = () => {
+      const m = marker.getBoundingClientRect();
+      const track = (card.offsetParent as HTMLElement).getBoundingClientRect();
+      const x = m.left + m.width / 2 - track.left - card.offsetLeft;
+      card.style.setProperty('--notch-x', `${Math.min(Math.max(x, 18), card.offsetWidth - 18)}px`);
+    };
+    place();
+    addEventListener('resize', place);
+    return () => removeEventListener('resize', place);
+  });
   let barEl: HTMLElement;
   let markerEl: HTMLElement | undefined = $state();
   let open = $state(false);
@@ -536,6 +548,7 @@
         <div
           id={cardId}
           class="stat-row__card"
+          bind:this={cardEl}
           data-side={cardSide}
           style:--at="{percent}%"
           role="dialog"
