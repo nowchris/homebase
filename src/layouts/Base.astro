@@ -7,6 +7,7 @@
   same idea without the copy-paste.
 */
 import '../styles/global.css';
+import PageTransition from '../components/PageTransition/PageTransition.astro';
 import Wordmark from '../components/Bubble/Wordmark.svelte';
 
 interface Props {
@@ -40,6 +41,9 @@ const canonical = new URL(Astro.url.pathname, 'https://chris-snow.com');
 
     <!-- tints the browser chrome on phones to match the page -->
     <meta name="theme-color" content="#1c2bb8" />
+
+    <!-- the mosaic dissolve into and out of a case study -->
+    <PageTransition />
   </head>
   <body>
     <div class="page">

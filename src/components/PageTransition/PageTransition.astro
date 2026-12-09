@@ -1,0 +1,116 @@
+---
+/*
+  how i'd build this: the move between the home page and a case study
+  dissolves in blocks, like an old game cutting between screens. it's a
+  cross-document view transition: both pages opt in with
+  @view-transition, so on a link click the browser keeps a picture of
+  the page you're leaving on screen and lays the new page over it. here
+  the new page is masked by a grid of blocks that fills in a few at a
+  time, in random order with a little sweep, until it's all there.
+
+  the mask is one image with every step of the dissolve side by side
+  (one pixel per block, scaled up with image-rendering: pixelated so the
+  blocks stay sharp). the animation slides it along a step at a time.
+  it's drawn fresh for each visit, so the pattern never repeats and it
+  always fits the window.
+
+  the script has to be inline in the <head>: pagereveal fires before the
+  new page's first paint, earlier than astro's bundled scripts run. other
+  navigations (about, uses) skip the transition and swap instantly, as
+  before. so does everything for someone who's asked for less motion, and
+  browsers without cross-document view transitions never see any of it.
+*/
+import { BLOCK, DURATION_MS, FRAMES, STUDY_PATH, SWEEP } from './knobs';
+---
+
+<script is:inline define:vars={{ BLOCK, FRAMES, DURATION_MS, STUDY_PATH, SWEEP }}>
+  // where the last page was, so the new page knows what it's arriving from
+  const FROM = 'transition-from';
+  const isStudy = (path) => path.startsWith(STUDY_PATH);
+
+  addEventListener('pageswap', (e) => {
+    if (e.viewTransition) sessionStorage.setItem(FROM, location.pathname);
+  });
+
+  // every step of the dissolve, side by side, one pixel per block. a block
+  // switches on at a random step, nudged earlier toward the side it
+  // sweeps from
+  function mosaic(leftToRight) {
+    const cols = Math.ceil(innerWidth / BLOCK);
+    const rows = Math.ceil(innerHeight / BLOCK);
+    const canvas = document.createElement('canvas');
+    canvas.width = cols * FRAMES;
+    canvas.height = rows;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#000';
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const along = leftToRight ? x / cols : 1 - x / cols;
+        const when = Math.random() * (1 - SWEEP) + along * SWEEP; // 0..1
+        // on from this step to the last (the last step is always all on)
+        for (let f = Math.min(Math.floor(when * FRAMES), FRAMES - 1); f < FRAMES; f++) ctx.fillRect(f * cols + x, y, 1, 1);
+      }
+    }
+    return canvas.toDataURL();
+  }
+
+  addEventListener('pagereveal', (e) => {
+    const transition = e.viewTransition;
+    if (!transition) return;
+    const from = sessionStorage.getItem(FROM) ?? '';
+    const to = location.pathname;
+    if (!(isStudy(from) || isStudy(to)) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      transition.skipTransition();
+      return;
+    }
+    // the view transition's pseudo-elements hang off <html>, so they
+    // inherit these
+    const root = document.documentElement;
+    const knobs = {
+      '--mosaic': `url(${mosaic(isStudy(to))})`,
+      '--mosaic-steps': FRAMES,
+      '--mosaic-duration': `${DURATION_MS}ms`,
+    };
+    for (const [name, value] of Object.entries(knobs)) root.style.setProperty(name, value);
+    root.dataset.transition = 'mosaic';
+    transition.finished.finally(() => {
+      delete root.dataset.transition;
+      for (const name of Object.keys(knobs)) root.style.removeProperty(name);
+    });
+  });
+</script>
+
+<style is:global>
+  @view-transition {
+    navigation: auto;
+  }
+
+  /* the page you left stays put underneath, untouched */
+  html[data-transition='mosaic']::view-transition-old(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+
+  /*
+    the new page shows through the mask's black blocks. the image is
+    --mosaic-steps windows wide, so sliding it from 0% to 100% in that
+    many hard steps shows each frame in turn
+  */
+  html[data-transition='mosaic']::view-transition-new(root) {
+    animation: mosaic var(--mosaic-duration) steps(var(--mosaic-steps), jump-none) both;
+    mix-blend-mode: normal;
+    mask-image: var(--mosaic);
+    mask-repeat: no-repeat;
+    mask-size: calc(var(--mosaic-steps) * 100%) 100%;
+    image-rendering: pixelated;
+  }
+
+  @keyframes mosaic {
+    from {
+      mask-position: 0% 0;
+    }
+    to {
+      mask-position: 100% 0;
+    }
+  }
+</style>
