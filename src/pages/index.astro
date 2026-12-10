@@ -122,11 +122,14 @@ const rows = stats.map((s) => {
     the white is a layer behind the intro, as wide as the window, reaching
     up past the header (the page can't scroll above its top, so the
     overshoot is never seen). the hill is the same white, hanging below,
-    and the window header leaves room for it.
+    and the window header leaves room for it. z-index: 0 keeps the white
+    inside the snowfield's own layer, above the body's cobalt (the header
+    sits above it again, see Base.astro).
   */
   .snowfield {
     --hill: clamp(4.5rem, 11vw, 10.5rem);
     position: relative;
+    z-index: 0;
     margin-bottom: var(--hill);
     padding-bottom: 1rem;
     /* the intro, cobalt on white */
