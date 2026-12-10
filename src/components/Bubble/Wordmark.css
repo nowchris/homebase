@@ -174,8 +174,9 @@
   phones: the bubble drops below the name, full width, with its tail
   pointing up at the name (the outline is redrawn that way in
   Wordmark.svelte), so the nav can keep the top row beside the name.
-  it keeps a two-line height, so the page under it doesn't jump as
-  lines of different lengths type in.
+  like on desktop, the bubble is only as wide as its words (and grows as
+  they type in). the room for two lines is kept on the wordmark instead,
+  so the page under it doesn't jump between short and long phrases.
 */
 @media (max-width: 40rem) {
   .wordmark {
@@ -184,6 +185,8 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 26px; /* room for the tail */
+    /* the name's line (26), the tail's gap (26) and a two-line bubble (72) */
+    min-height: 124px;
   }
 
   .wordmark__name {
@@ -202,9 +205,7 @@
     left: 0;
     display: flex;
     align-items: center; /* a one-line phrase sits in the middle, not the top */
-    width: calc(100vw - 2.5rem);
-    max-width: none;
-    min-height: 74px;
+    max-width: calc(100vw - 2.5rem);
     transform: rotate(1deg);
     transform-origin: 30px -18px;
   }
