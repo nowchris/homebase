@@ -136,27 +136,24 @@ const rows = stats.map((s) => {
   }
 
   /* the intro, cobalt on white */
-  @media not (prefers-color-scheme: dark) {
-    .snowfield {
-      --intro-words: #4f5cd4;
-      --intro-fact: var(--color-cobalt);
-      --intro-lit: var(--color-cobalt);
-      --intro-lit-line: 0.14em;
-      --intro-stars: #f0a500;
-      --pill-bg: var(--color-cobalt);
-      --pill-ink: var(--color-snow);
-      --focus: var(--color-cobalt);
-    }
+  :global(:root:not([data-theme='dark'])) .snowfield {
+    --intro-words: #4f5cd4;
+    --intro-fact: var(--color-cobalt);
+    --intro-lit: var(--color-cobalt);
+    --intro-lit-line: 0.14em;
+    --intro-stars: #f0a500;
+    --pill-bg: var(--color-cobalt);
+    --pill-ink: var(--color-snow);
+    --focus: var(--color-cobalt);
   }
 
   /*
-    dark mode: the snowfield is the night over the hill, a deeper blue than
-    the page below, and the intro goes back to its light-on-blue look
+    the dark theme (data-theme, see components/Theme): the snowfield is the
+    night over the hill, a deeper blue than the page below, and the intro
+    goes back to its light-on-blue look
   */
-  @media (prefers-color-scheme: dark) {
-    .snowfield {
-      --field: var(--color-cobalt-deep);
-    }
+  :global(:root[data-theme='dark']) .snowfield {
+    --field: var(--color-cobalt-deep);
   }
 
   .snowfield::before,

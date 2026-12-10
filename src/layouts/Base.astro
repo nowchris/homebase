@@ -8,6 +8,8 @@
 */
 import '../styles/global.css';
 import PageTransition from '../components/PageTransition/PageTransition.astro';
+import ThemeInit from '../components/Theme/ThemeInit.astro';
+import ThemeToggle from '../components/Theme/ThemeToggle.astro';
 import Wordmark from '../components/Bubble/Wordmark.svelte';
 
 interface Props {
@@ -49,8 +51,11 @@ const canonical = new URL(Astro.url.pathname, 'https://chris-snow.com');
          dark mode; this site has its own dark look, so they leave it be -->
     <meta name="darkreader-lock" />
 
-    <!-- the mosaic dissolve into and out of a case study -->
+    <!-- the snowstorm into and out of a case study -->
     <PageTransition />
+
+    <!-- light or dark, before anything paints -->
+    <ThemeInit />
   </head>
   <body class:list={{ 'is-snowy': snowy }}>
     <div class="page">
@@ -61,6 +66,8 @@ const canonical = new URL(Astro.url.pathname, 'https://chris-snow.com');
           <a href="/#work">Work</a>
           <a href="/#now">Now</a>
           <a href="/about" aria-current={Astro.url.pathname.startsWith('/about') ? 'page' : undefined}>About</a>
+          <!-- only the home page has a light and a dark look -->
+          {snowy && <ThemeToggle />}
         </nav>
       </header>
 
@@ -108,6 +115,7 @@ const canonical = new URL(Astro.url.pathname, 'https://chris-snow.com');
   }
 
   .site-nav {
+    align-items: center;
     gap: calc(var(--spacing) * 7);
   }
 
@@ -121,26 +129,24 @@ const canonical = new URL(Astro.url.pathname, 'https://chris-snow.com');
     on the snowfield the header is cobalt on white: the name, the nav,
     the speech bubble (white with a cobalt line) and the bubble's effects
     that were drawn in white. yellow doesn't read on white, so the nav's
-    hover and the focus rings go pink and cobalt. in dark mode the
+    hover and the focus rings go pink and cobalt. in the dark theme the
     snowfield is a night sky instead, so the header keeps its usual
     light-on-blue look (the fallbacks in Wordmark.css).
   */
-  @media not (prefers-color-scheme: dark) {
-    .is-snowy .site-header {
-      color: var(--color-cobalt);
-      --bubble-fill: #fff;
-      --bubble-line: var(--color-cobalt);
-      --bubble-ink: var(--color-cobalt);
-      --blade: #9aa8f0;
-      --flake: #9aa8f0;
-      --focus: var(--color-cobalt);
-      --sunlit: #f08a24;
-    }
+  :global(:root:not([data-theme='dark'])) .is-snowy .site-header {
+    color: var(--color-cobalt);
+    --bubble-fill: #fff;
+    --bubble-line: var(--color-cobalt);
+    --bubble-ink: var(--color-cobalt);
+    --blade: #9aa8f0;
+    --flake: #9aa8f0;
+    --focus: var(--color-cobalt);
+    --sunlit: #f08a24;
+  }
 
-    .is-snowy .site-nav a:hover,
-    .is-snowy .site-nav a[aria-current='page'] {
-      color: var(--color-listened);
-    }
+  :global(:root:not([data-theme='dark'])) .is-snowy .site-nav a:hover,
+  :global(:root:not([data-theme='dark'])) .is-snowy .site-nav a[aria-current='page'] {
+    color: var(--color-listened);
   }
 
   .site-footer {

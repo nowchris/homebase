@@ -1,0 +1,91 @@
+---
+/*
+  how i'd build this: a small button in the nav that flips the home page
+  between its light and dark looks: a moon in light mode, a sun in dark.
+  the choice is remembered in this browser (localStorage) and wins over
+  the system setting from then on. ThemeInit.astro applies it on load.
+*/
+---
+
+<button type="button" class="theme-toggle" aria-label="Switch to dark mode">
+  <!-- moon -->
+  <svg class="theme-toggle__moon" viewBox="0 0 20 20" aria-hidden="true">
+    <path d="M15.5 12.6A6.5 6.5 0 0 1 7.4 4.5a6.5 6.5 0 1 0 8.1 8.1Z" />
+  </svg>
+  <!-- sun -->
+  <svg class="theme-toggle__sun" viewBox="0 0 20 20" aria-hidden="true">
+    <circle cx="10" cy="10" r="3.6" />
+    <path d="M10 1.8v2.1M10 16.1v2.1M1.8 10h2.1M16.1 10h2.1M4.2 4.2l1.5 1.5M14.3 14.3l1.5 1.5M4.2 15.8l1.5-1.5M14.3 5.7l1.5-1.5" />
+  </svg>
+</button>
+
+<script>
+  const KEY = 'theme';
+  const root = document.documentElement;
+  const button = document.querySelector<HTMLButtonElement>('.theme-toggle');
+
+  const label = () => {
+    button?.setAttribute('aria-label', root.dataset.theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+  };
+  label();
+  // the system can switch it too, until the button's been used
+  new MutationObserver(label).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+
+  button?.addEventListener('click', () => {
+    const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    root.dataset.theme = next;
+    try {
+      localStorage.setItem(KEY, next);
+    } catch {
+      // no storage: it still switches, just isn't remembered
+    }
+  });
+</script>
+
+<style>
+  .theme-toggle {
+    display: grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    margin: -0.25rem 0;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+    transition:
+      color var(--dur-quick),
+      transform var(--dur-quick) var(--ease-spring);
+  }
+
+  .theme-toggle:hover {
+    transform: rotate(-14deg);
+  }
+
+  .theme-toggle:focus-visible {
+    outline: 2px solid var(--focus, var(--color-watched));
+    outline-offset: 2px;
+  }
+
+  svg {
+    width: 1.125rem;
+    height: 1.125rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* the icon shows what you'd switch to */
+  .theme-toggle__sun,
+  :global(:root[data-theme='dark']) .theme-toggle__moon {
+    display: none;
+  }
+
+  :global(:root[data-theme='dark']) .theme-toggle__sun {
+    display: block;
+  }
+</style>
