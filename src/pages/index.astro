@@ -21,6 +21,7 @@ import Brewing from '../components/Brewing/Brewing.astro';
 import Intro from '../components/Intro/Intro.svelte';
 import NowPlaying from '../components/NowPlaying/NowPlaying.svelte';
 import Skier from '../components/Skier/Skier.astro';
+import SnowDay from '../components/SnowDay/SnowDay.astro';
 import StatList from '../components/StatRow/StatList.svelte';
 import WorkList from '../components/WorkList.astro';
 import { stats } from '../stats';
@@ -104,6 +105,8 @@ const rows = stats.map((s) => {
     <StatList client:load {rows} />
     <!-- comes down the left edge from the hill as you scroll -->
     <Skier />
+    <!-- an easter egg: pull past the top of the page and it snows -->
+    <SnowDay />
   </section>
 
   <WorkList>
@@ -122,25 +125,38 @@ const rows = stats.map((s) => {
     the white is a layer behind the intro, as wide as the window, reaching
     up past the header (the page can't scroll above its top, so the
     overshoot is never seen). the hill is the same white, hanging below,
-    and the window header leaves room for it. z-index: 0 keeps the white
-    inside the snowfield's own layer, above the body's cobalt (the header
-    sits above it again, see Base.astro).
+    and the window header leaves room for it.
   */
   .snowfield {
     --hill: clamp(4.5rem, 11vw, 10.5rem);
+    --field: var(--color-snow);
     position: relative;
-    z-index: 0;
     margin-bottom: var(--hill);
     padding-bottom: 1rem;
-    /* the intro, cobalt on white */
-    --intro-words: #4f5cd4;
-    --intro-fact: var(--color-cobalt);
-    --intro-lit: var(--color-cobalt);
-    --intro-lit-line: 0.14em;
-    --intro-stars: #f0a500;
-    --pill-bg: var(--color-cobalt);
-    --pill-ink: var(--color-snow);
-    --focus: var(--color-cobalt);
+  }
+
+  /* the intro, cobalt on white */
+  @media not (prefers-color-scheme: dark) {
+    .snowfield {
+      --intro-words: #4f5cd4;
+      --intro-fact: var(--color-cobalt);
+      --intro-lit: var(--color-cobalt);
+      --intro-lit-line: 0.14em;
+      --intro-stars: #f0a500;
+      --pill-bg: var(--color-cobalt);
+      --pill-ink: var(--color-snow);
+      --focus: var(--color-cobalt);
+    }
+  }
+
+  /*
+    dark mode: the snowfield is the night over the hill, a deeper blue than
+    the page below, and the intro goes back to its light-on-blue look
+  */
+  @media (prefers-color-scheme: dark) {
+    .snowfield {
+      --field: var(--color-cobalt-deep);
+    }
   }
 
   .snowfield::before,
@@ -156,13 +172,13 @@ const rows = stats.map((s) => {
     content: '';
     top: -40rem;
     bottom: 0;
-    background: var(--color-snow);
+    background: var(--field);
   }
 
   .snowfield__hill {
     top: calc(100% - 1px);
     height: var(--hill);
-    fill: var(--color-snow);
+    fill: var(--field);
   }
 
   /*

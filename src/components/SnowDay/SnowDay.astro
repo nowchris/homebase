@@ -1,0 +1,161 @@
+---
+/*
+  how i'd build this: a snow day, hidden at the top of the home page.
+  scroll up past the top (keep pushing on a trackpad or wheel, or pull
+  the page down on a phone) and it starts to snow over the whole page
+  for a few seconds, then tapers off.
+
+  nothing runs until then: the page only listens for scrolling that goes
+  nowhere because you're already at the top, and adds it up. a pause, or
+  scrolling back down, resets the count, so an ordinary scroll to the top
+  never sets it off. the snow is a canvas laid over the page that clicks
+  and taps pass straight through, and it goes away when the last flake
+  has fallen.
+
+  each flake is a soft white dot with a faint blue shadow, so it shows on
+  the white snowfield as well as on the blue.
+
+  reduced motion: no snow day.
+*/
+import { FLAKES_PER_SECOND, SNOWS_FOR, TOUCH_PULL, WHEEL_PULL } from './knobs';
+---
+
+<canvas
+  class="snow-day"
+  data-wheel-pull={WHEEL_PULL}
+  data-touch-pull={TOUCH_PULL}
+  data-snows-for={SNOWS_FOR}
+  data-rate={FLAKES_PER_SECOND}
+  aria-hidden="true"
+  hidden></canvas>
+
+<script>
+  import { prefersCalm, rand } from '../../lib/motion/calm';
+
+  const canvas = document.querySelector<HTMLCanvasElement>('.snow-day');
+  if (canvas && !prefersCalm()) listen(canvas);
+
+  interface Flake {
+    x: number;
+    y: number;
+    r: number;
+    fall: number; // px per second
+    sway: number; // px either side
+    phase: number;
+  }
+
+  function listen(canvas: HTMLCanvasElement) {
+    const wheelPull = Number(canvas.dataset.wheelPull);
+    const touchPull = Number(canvas.dataset.touchPull);
+    const snowsFor = Number(canvas.dataset.snowsFor);
+    const rate = Number(canvas.dataset.rate);
+    const atTop = () => scrollY <= 0;
+
+    // trackpad or wheel: add up the scrolling that goes nowhere at the top
+    let pulled = 0;
+    let lastPull = 0;
+    addEventListener(
+      'wheel',
+      (e) => {
+        if (!atTop() || e.deltaY >= 0) {
+          pulled = 0;
+          return;
+        }
+        const now = performance.now();
+        if (now - lastPull > 400) pulled = 0; // a pause starts over
+        lastPull = now;
+        // a wheel that counts in lines rather than pixels
+        pulled += -e.deltaY * (e.deltaMode === 1 ? 40 : 1);
+        if (pulled > wheelPull) {
+          pulled = 0;
+          snow();
+        }
+      },
+      { passive: true }
+    );
+
+    // phone: a drag that starts at the top and keeps pulling down
+    let from: number | null = null;
+    addEventListener('touchstart', (e) => (from = atTop() ? e.touches[0].clientY : null), { passive: true });
+    addEventListener(
+      'touchmove',
+      (e) => {
+        if (from === null || !atTop() || e.touches[0].clientY - from < touchPull) return;
+        from = null;
+        snow();
+      },
+      { passive: true }
+    );
+
+    const ctx = canvas.getContext('2d')!;
+    let flakes: Flake[] = [];
+    let started = 0;
+    let running = false;
+
+    function snow() {
+      if (running) return;
+      running = true;
+      const scale = Math.min(devicePixelRatio, 2);
+      canvas.width = innerWidth * scale;
+      canvas.height = innerHeight * scale;
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
+      canvas.hidden = false;
+      flakes = [];
+      started = performance.now();
+      let last = started;
+      let owed = 0;
+
+      const frame = (now: number) => {
+        // (a frame's timestamp can be a hair before `started`, hence the max)
+        const dt = Math.min(Math.max(now - last, 0) / 1000, 0.05);
+        last = now;
+        const t = Math.max(now - started, 0) / 1000;
+        // it builds over a second and a half and eases off over the last two
+        const strength = t > snowsFor ? 0 : Math.min(t / 1.5, 1, (snowsFor - t) / 2);
+        owed += strength * rate * ((innerWidth * innerHeight) / 1e6) * dt;
+        for (; owed >= 1; owed--) {
+          flakes.push({ x: rand(0, innerWidth), y: -10, r: rand(1.5, 4.5), fall: rand(50, 130), sway: rand(6, 26), phase: rand(0, 6.3) });
+        }
+
+        ctx.clearRect(0, 0, innerWidth, innerHeight);
+        flakes = flakes.filter((f) => f.y < innerHeight + 10);
+        for (const f of flakes) {
+          // bigger flakes are nearer, so they fall a little faster
+          f.y += f.fall * (0.6 + f.r / 8) * dt;
+          const x = f.x + Math.sin(t * 1.3 + f.phase) * f.sway;
+          ctx.beginPath();
+          ctx.arc(x + 0.6, f.y + 0.8, f.r + 0.6, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgb(28 43 184 / 0.3)';
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(x, f.y, f.r, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgb(245 247 255 / 0.95)';
+          ctx.fill();
+        }
+
+        if (t < snowsFor || flakes.length) {
+          requestAnimationFrame(frame);
+        } else {
+          canvas.hidden = true;
+          running = false;
+        }
+      };
+      requestAnimationFrame(frame);
+    }
+  }
+</script>
+
+<style>
+  .snow-day {
+    position: fixed;
+    z-index: 20;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  .snow-day[hidden] {
+    display: none;
+  }
+</style>

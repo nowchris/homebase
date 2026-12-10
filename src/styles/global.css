@@ -5,18 +5,10 @@
 @import "@fontsource-variable/anybody/wdth.css";
 @import "@fontsource-variable/caveat";
 
-/*
-  an easter egg for anyone who pulls the page past its top or bottom
-  (the elastic bounce on a trackpad or a phone): a flurry of little flakes
-  in the stat colors. the flakes are <html>'s background, which is what
-  shows in that bounce, and <body> covers it everywhere else with plain
-  cobalt. so nothing is drawn or run for it; it's simply there, behind
-  the page.
-*/
 html {
   /* the bars overshoot as they bounce in; clip keeps that from adding a sideways scroll */
   overflow-x: clip;
-  background: var(--color-cobalt) url('/patterns/flurry.svg') 0 0 / 480px;
+  background: var(--color-cobalt);
   color: var(--color-snow);
   font-family: var(--font-display);
 }
@@ -32,9 +24,6 @@ html {
 }
 
 body {
-  /* covers the flurry; at least a window tall, so a short page doesn't show it */
-  min-height: 100dvh;
-  background: var(--color-cobalt);
   margin: 0;
   font-size: var(--text-body);
   line-height: 1.5;

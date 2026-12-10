@@ -45,6 +45,9 @@ const canonical = new URL(Astro.url.pathname, 'https://chris-snow.com');
 
     <!-- tints the browser chrome on phones to match the page -->
     <meta name="theme-color" content="#1c2bb8" />
+    <!-- firefox on ios (and the dark reader extension) recolor pages in
+         dark mode; this site has its own dark look, so they leave it be -->
+    <meta name="darkreader-lock" />
 
     <!-- the mosaic dissolve into and out of a case study -->
     <PageTransition />
@@ -87,9 +90,6 @@ const canonical = new URL(Astro.url.pathname, 'https://chris-snow.com');
   }
 
   .site-header {
-    /* above the home page's snowfield, which reaches up behind it */
-    position: relative;
-    z-index: 1;
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
@@ -121,22 +121,26 @@ const canonical = new URL(Astro.url.pathname, 'https://chris-snow.com');
     on the snowfield the header is cobalt on white: the name, the nav,
     the speech bubble (white with a cobalt line) and the bubble's effects
     that were drawn in white. yellow doesn't read on white, so the nav's
-    hover and the focus rings go pink and cobalt.
+    hover and the focus rings go pink and cobalt. in dark mode the
+    snowfield is a night sky instead, so the header keeps its usual
+    light-on-blue look (the fallbacks in Wordmark.css).
   */
-  .is-snowy .site-header {
-    color: var(--color-cobalt);
-    --bubble-fill: #fff;
-    --bubble-line: var(--color-cobalt);
-    --bubble-ink: var(--color-cobalt);
-    --blade: #9aa8f0;
-    --flake: #9aa8f0;
-    --focus: var(--color-cobalt);
-    --sunlit: #f08a24;
-  }
+  @media not (prefers-color-scheme: dark) {
+    .is-snowy .site-header {
+      color: var(--color-cobalt);
+      --bubble-fill: #fff;
+      --bubble-line: var(--color-cobalt);
+      --bubble-ink: var(--color-cobalt);
+      --blade: #9aa8f0;
+      --flake: #9aa8f0;
+      --focus: var(--color-cobalt);
+      --sunlit: #f08a24;
+    }
 
-  .is-snowy .site-nav a:hover,
-  .is-snowy .site-nav a[aria-current='page'] {
-    color: var(--color-listened);
+    .is-snowy .site-nav a:hover,
+    .is-snowy .site-nav a[aria-current='page'] {
+      color: var(--color-listened);
+    }
   }
 
   .site-footer {
