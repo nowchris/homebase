@@ -11,5 +11,6 @@ export const RIDE_AT = 0.45;
 export const TURN_EVERY = 260;
 export const SWING = 0.28;
 
-// how big the skier is: a share of the gutter, within these sizes (px)
-export const SIZE = [16, 40] as const;
+// how big the skier can get, in px: the 16px sprite at 1×, 2× or 3×,
+// the biggest that fits the gutter
+export const MAX_SIZE = 48;
