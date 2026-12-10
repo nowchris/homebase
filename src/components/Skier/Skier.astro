@@ -97,7 +97,7 @@ import { RIDE_AT, SIZE, SWING, TURN_EVERY } from './knobs';
       rider.style.width = `${size}px`;
       rider.style.height = `${size * 1.4}px`;
       // the two skis' lines, a ski's width either side of the path
-      const gap = size * 0.16;
+      const gap = size * 0.18;
       tracks.forEach((track, i) => {
         const side = i ? gap : -gap;
         track.setAttribute('d', xs.map((x, j) => `${j ? 'L' : 'M'}${(x + side).toFixed(1)} ${j * STEP}`).join(''));
@@ -155,8 +155,8 @@ import { RIDE_AT, SIZE, SWING, TURN_EVERY } from './knobs';
 
   .skier__track {
     fill: none;
-    stroke: rgb(245 247 255 / 0.55);
-    stroke-width: 1.5;
+    stroke: rgb(245 247 255 / 0.6);
+    stroke-width: 3;
     stroke-linecap: round;
   }
 
