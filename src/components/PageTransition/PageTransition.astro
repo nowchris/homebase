@@ -1,18 +1,19 @@
 ---
 /*
-  how i'd build this: the move between the home page and a case study
-  dissolves in blocks, like an old game cutting between screens. it's a
-  cross-document view transition: both pages opt in with
-  @view-transition, so on a link click the browser keeps a picture of
-  the page you're leaving on screen and lays the new page over it. here
-  the new page is masked by a grid of blocks that fills in a few at a
-  time, in random order with a little sweep, until it's all there.
+  how i'd build this: moving between the home page and a case study is a
+  little snowstorm. the page you're leaving frosts over and blurs out, a
+  flurry drifts across the window, and the case study comes into focus
+  behind it as the frost clears.
 
-  the mask is one image with every step of the dissolve side by side
-  (one pixel per block, scaled up with image-rendering: pixelated so the
-  blocks stay sharp). the animation slides it along a step at a time.
-  it's drawn fresh for each visit, so the pattern never repeats and it
-  always fits the window.
+  it's a cross-document view transition: both pages opt in with
+  @view-transition, so on a link click the browser keeps a picture of
+  the page you're leaving and lays the new page over it, and css animates
+  the two pictures (blur, brighten, fade). the frost and the snow are two
+  layers the new page adds for the length of the storm: canvases drawn
+  fresh each time (so no two storms match, and they always fit the
+  window), each with its own view-transition-name, so the browser
+  animates them above both pages. the near flakes fall faster than the
+  far ones, which is what makes it feel deep rather than flat.
 
   the script has to be inline in the <head>: pagereveal fires before the
   new page's first paint, earlier than astro's bundled scripts run. other
@@ -20,62 +21,96 @@
   before. so does everything for someone who's asked for less motion, and
   browsers without cross-document view transitions never see any of it.
 */
-import { BLOCK, DURATION_MS, FRAMES, STUDY_PATH, SWEEP } from './knobs';
+import { BEADS, DURATION_MS, FAR_FLAKES, NEAR_FLAKES, STUDY_PATH } from './knobs';
 ---
 
-<script is:inline define:vars={{ BLOCK, FRAMES, DURATION_MS, STUDY_PATH, SWEEP }}>
+<script is:inline define:vars={{ BEADS, DURATION_MS, FAR_FLAKES, NEAR_FLAKES, STUDY_PATH }}>
   // where the last page was, so the new page knows what it's arriving from
   const FROM = 'transition-from';
   const isStudy = (path) => path.startsWith(STUDY_PATH);
+  const SNOW = '245, 247, 255'; // --color-snow
+  const rand = (min, max) => min + Math.random() * (max - min);
 
   addEventListener('pageswap', (e) => {
     if (e.viewTransition) sessionStorage.setItem(FROM, location.pathname);
   });
 
-  // every step of the dissolve, side by side, one pixel per block. a block
-  // switches on at a random step, nudged earlier toward the side it
-  // sweeps from
-  function mosaic(leftToRight) {
-    const cols = Math.ceil(innerWidth / BLOCK);
-    const rows = Math.ceil(innerHeight / BLOCK);
+  // a full-window canvas at the screen's sharpness, added for the storm
+  function layer(name, width, height) {
     const canvas = document.createElement('canvas');
-    canvas.width = cols * FRAMES;
-    canvas.height = rows;
+    const scale = Math.min(devicePixelRatio, 2);
+    canvas.width = width * scale;
+    canvas.height = height * scale;
+    canvas.className = `storm storm--${name}`;
+    canvas.style.viewTransitionName = `storm-${name}`;
     const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#000';
-    for (let y = 0; y < rows; y++) {
-      for (let x = 0; x < cols; x++) {
-        const along = leftToRight ? x / cols : 1 - x / cols;
-        const when = Math.random() * (1 - SWEEP) + along * SWEEP; // 0..1
-        // on from this step to the last (the last step is always all on)
-        for (let f = Math.min(Math.floor(when * FRAMES), FRAMES - 1); f < FRAMES; f++) ctx.fillRect(f * cols + x, y, 1, 1);
-      }
+    ctx.scale(scale, scale);
+    return { canvas, ctx };
+  }
+
+  // condensation: a pale fog that's thickest at the edges of the window,
+  // dotted with beads of water
+  function frost(w, h) {
+    const { canvas, ctx } = layer('frost', w, h);
+    const fog = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.15, w / 2, h / 2, Math.hypot(w, h) / 2);
+    fog.addColorStop(0, `rgba(${SNOW}, 0.28)`);
+    fog.addColorStop(1, `rgba(${SNOW}, 0.72)`);
+    ctx.fillStyle = fog;
+    ctx.fillRect(0, 0, w, h);
+    const count = Math.round((BEADS * w * h) / 1e6);
+    for (let i = 0; i < count; i++) {
+      const x = rand(0, w);
+      const y = rand(0, h);
+      const r = rand(0.6, 2.6);
+      // a bead is clearer in the middle with a bright rim, like a lens
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${SNOW}, ${rand(0.25, 0.6)})`;
+      ctx.fill();
     }
-    return canvas.toDataURL();
+    return canvas;
+  }
+
+  // flakes, drawn taller than the window so they have room to fall
+  function flakes(name, w, h, count, size) {
+    const { canvas, ctx } = layer(name, w, h * 1.6);
+    for (let i = 0; i < count; i++) {
+      const x = rand(0, w);
+      const y = rand(0, h * 1.6);
+      const r = rand(size[0], size[1]);
+      const alpha = rand(0.7, 1);
+      // a solid core with a soft edge, so it reads as a flake, not a speck
+      const glow = ctx.createRadialGradient(x, y, 0, x, y, r);
+      glow.addColorStop(0, `rgba(${SNOW}, ${alpha})`);
+      glow.addColorStop(0.45, `rgba(${SNOW}, ${alpha * 0.8})`);
+      glow.addColorStop(1, `rgba(${SNOW}, 0)`);
+      ctx.fillStyle = glow;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    return canvas;
   }
 
   addEventListener('pagereveal', (e) => {
     const transition = e.viewTransition;
     if (!transition) return;
     const from = sessionStorage.getItem(FROM) ?? '';
-    const to = location.pathname;
-    if (!(isStudy(from) || isStudy(to)) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (!(isStudy(from) || isStudy(location.pathname)) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
       transition.skipTransition();
       return;
     }
-    // the view transition's pseudo-elements hang off <html>, so they
-    // inherit these
+    const w = innerWidth;
+    const h = innerHeight;
+    const per = (density) => Math.round((density * w * h) / 1e6);
+    const layers = [frost(w, h), flakes('far', w, h, per(FAR_FLAKES), [1.2, 3]), flakes('near', w, h, per(NEAR_FLAKES), [5, 11])];
     const root = document.documentElement;
-    const knobs = {
-      '--mosaic': `url(${mosaic(isStudy(to))})`,
-      '--mosaic-steps': FRAMES,
-      '--mosaic-duration': `${DURATION_MS}ms`,
-    };
-    for (const [name, value] of Object.entries(knobs)) root.style.setProperty(name, value);
-    root.dataset.transition = 'mosaic';
+    // <body> may not be parsed yet, but <html> is always there
+    root.append(...layers);
+    root.style.setProperty('--storm-duration', `${DURATION_MS}ms`);
+    root.dataset.transition = 'storm';
     transition.finished.finally(() => {
+      layers.forEach((l) => l.remove());
       delete root.dataset.transition;
-      for (const name of Object.keys(knobs)) root.style.removeProperty(name);
+      root.style.removeProperty('--storm-duration');
     });
   });
 </script>
@@ -85,32 +120,128 @@ import { BLOCK, DURATION_MS, FRAMES, STUDY_PATH, SWEEP } from './knobs';
     navigation: auto;
   }
 
-  /* the page you left stays put underneath, untouched */
-  html[data-transition='mosaic']::view-transition-old(root) {
-    animation: none;
+  /* the storm's layers sit out of the way; only their pictures are seen */
+  .storm {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none;
+    visibility: hidden;
+  }
+
+  .storm--far,
+  .storm--near {
+    height: 160vh;
+    top: -60vh;
+  }
+
+  /* a picture can't be taken of something invisible, so they show for the snapshot */
+  html[data-transition='storm'] .storm {
+    visibility: visible;
+  }
+
+  html[data-transition='storm']::view-transition-group(*) {
+    animation-duration: var(--storm-duration);
+  }
+
+  /* the page you're leaving frosts over and blurs out */
+  html[data-transition='storm']::view-transition-old(root) {
+    animation: storm-out var(--storm-duration) ease-in both;
     mix-blend-mode: normal;
   }
 
-  /*
-    the new page shows through the mask's black blocks. the image is
-    --mosaic-steps windows wide, so sliding it from 0% to 100% in that
-    many hard steps shows each frame in turn
-  */
-  html[data-transition='mosaic']::view-transition-new(root) {
-    animation: mosaic var(--mosaic-duration) steps(var(--mosaic-steps), jump-none) both;
+  /* the case study (or home) comes into focus behind it */
+  html[data-transition='storm']::view-transition-new(root) {
+    animation: storm-in var(--storm-duration) ease-out both;
     mix-blend-mode: normal;
-    mask-image: var(--mosaic);
-    mask-repeat: no-repeat;
-    mask-size: calc(var(--mosaic-steps) * 100%) 100%;
-    image-rendering: pixelated;
   }
 
-  @keyframes mosaic {
-    from {
-      mask-position: 0% 0;
+  html[data-transition='storm']::view-transition-new(storm-frost) {
+    animation: frost var(--storm-duration) ease-in-out both;
+  }
+
+  /* the far flakes drift down and a little sideways; the near ones fall faster */
+  html[data-transition='storm']::view-transition-new(storm-far) {
+    animation: flurry-far var(--storm-duration) linear both;
+  }
+
+  html[data-transition='storm']::view-transition-new(storm-near) {
+    animation: flurry-near var(--storm-duration) linear both;
+    filter: blur(1.5px);
+  }
+
+  @keyframes storm-out {
+    0% {
+      filter: none;
+      opacity: 1;
     }
-    to {
-      mask-position: 100% 0;
+    50% {
+      filter: blur(14px) brightness(1.15);
+      opacity: 1;
+    }
+    65%,
+    100% {
+      filter: blur(18px) brightness(1.2);
+      opacity: 0;
+    }
+  }
+
+  @keyframes storm-in {
+    0%,
+    40% {
+      filter: blur(16px) brightness(1.15);
+      opacity: 0;
+    }
+    100% {
+      filter: none;
+      opacity: 1;
+    }
+  }
+
+  /* condensation forms, then clears from the middle of the glass out */
+  @keyframes frost {
+    0% {
+      opacity: 0;
+      transform: scale(1.04);
+    }
+    45% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: none;
+    }
+  }
+
+  @keyframes flurry-far {
+    0% {
+      opacity: 0;
+      transform: translate(-3vw, 0);
+    }
+    20%,
+    70% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translate(3vw, 30vh);
+    }
+  }
+
+  @keyframes flurry-near {
+    0% {
+      opacity: 0;
+      transform: translate(-8vw, 0);
+    }
+    15%,
+    65% {
+      opacity: 0.9;
+    }
+    100% {
+      opacity: 0;
+      transform: translate(8vw, 55vh);
     }
   }
 </style>
