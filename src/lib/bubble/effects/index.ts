@@ -39,9 +39,7 @@ export interface FxKit {
 }
 
 // phones put the nav beside the name, so some effects take less room there
-// (the same width Wordmark.css switches at)
-export const PHONE = '(max-width: 40rem)';
-export const onPhone = () => matchMedia(PHONE).matches;
+export { onPhone, PHONE } from '../../phone';
 
 const EFFECTS = { swords, snowfall, sunrise, snowden, gradcap, brittany };
 export type EffectName = keyof typeof EFFECTS;

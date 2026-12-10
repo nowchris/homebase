@@ -14,3 +14,8 @@ export const SWING = 0.28;
 // how big the skier can get, in px: the 16px sprite at 1×, 2× or 3×,
 // the biggest that fits the gutter
 export const MAX_SIZE = 48;
+
+// phones: where the run sits across the content (a share of its width,
+// from the left) and how far it swings either side
+export const PHONE_LANE = 0.72;
+export const PHONE_SWING = 0.2;

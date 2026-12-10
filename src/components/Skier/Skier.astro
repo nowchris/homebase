@@ -4,7 +4,9 @@
   the top of the home page and slaloms down the left edge as you scroll,
   leaving two white ski tracks behind on the cobalt. they keep pace with
   you, riding a little above the middle of the window, and stop at the
-  bottom of the stats.
+  bottom of the stats. on a phone, where that edge is only 20px wide, the
+  run moves over the content on the right instead, and the skier crosses
+  the bars on each turn.
 
   the run is worked out once (and again when the page changes size): a
   wavy line down the gutter left of the content, from the hill to the
@@ -25,15 +27,25 @@
 
   reduced motion: the skier waits at the top of the run, no tracks.
 */
-import { MAX_SIZE, RIDE_AT, SWING, TURN_EVERY } from './knobs';
+import { MAX_SIZE, PHONE_LANE, PHONE_SWING, RIDE_AT, SWING, TURN_EVERY } from './knobs';
 ---
 
-<div class="skier" data-ride-at={RIDE_AT} data-turn-every={TURN_EVERY} data-swing={SWING} data-max-size={MAX_SIZE} aria-hidden="true">
+<div
+  class="skier"
+  data-ride-at={RIDE_AT}
+  data-turn-every={TURN_EVERY}
+  data-swing={SWING}
+  data-max-size={MAX_SIZE}
+  data-phone-lane={PHONE_LANE}
+  data-phone-swing={PHONE_SWING}
+  aria-hidden="true"
+>
   <canvas class="skier__tracks"></canvas>
   <span class="skier__rider"></span>
 </div>
 
 <script>
+  import { onPhone } from '../../lib/phone';
   import { prefersCalm } from '../../lib/motion/calm';
 
   const skier = document.querySelector<HTMLElement>('.skier');
@@ -43,6 +55,8 @@ import { MAX_SIZE, RIDE_AT, SWING, TURN_EVERY } from './knobs';
     const rideAt = Number(skier.dataset.rideAt);
     const turnEvery = Number(skier.dataset.turnEvery);
     const swing = Number(skier.dataset.swing);
+    const phoneLane = Number(skier.dataset.phoneLane);
+    const phoneSwing = Number(skier.dataset.phoneSwing);
     const maxSize = Number(skier.dataset.maxSize);
     const tracks = skier.querySelector<HTMLCanvasElement>('.skier__tracks')!;
     const ink = tracks.getContext('2d')!;
@@ -67,11 +81,18 @@ import { MAX_SIZE, RIDE_AT, SWING, TURN_EVERY } from './knobs';
       const reportBox = report.getBoundingClientRect();
       // the gutter: from the window's edge to where the content starts
       const gutter = reportBox.left;
-      const mid = gutter / 2;
+      let mid = gutter / 2;
       // 16px art at 1×, 2× or 3×, whatever the gutter fits
-      const size = 16 * Math.max(1, Math.floor(Math.min(maxSize, gutter * 0.6) / 16));
-      const reach = Math.max(0, gutter * swing - size * 0.15);
-      // start on the hill's slope, near its lowest point on the left
+      let size = 16 * Math.max(1, Math.floor(Math.min(maxSize, gutter * 0.6) / 16));
+      let reach = Math.max(0, gutter * swing - size * 0.15);
+      // a phone's gutter is too thin to ski in, so there the run moves
+      // over the content, on the right, swinging across the bars
+      if (onPhone()) {
+        mid = reportBox.left + reportBox.width * phoneLane;
+        size = 32;
+        reach = reportBox.width * phoneSwing;
+      }
+      // start on the hill's slope, just below its edge
       const top = hillBox.top + scrollY + hillBox.height * 0.55;
       const height = Math.max(0, reportBox.bottom + scrollY - top - size);
       const xs: number[] = [];
@@ -86,7 +107,7 @@ import { MAX_SIZE, RIDE_AT, SWING, TURN_EVERY } from './knobs';
 
       skier.style.top = `${top}px`;
       // the canvas counts in sprite pixels; css scales it back up
-      tracks.width = Math.ceil(gutter / pixel) + SKIS + 1;
+      tracks.width = Math.ceil((mid + reach) / pixel) + SKIS + 1;
       tracks.height = Math.ceil((height + size) / pixel);
       tracks.style.width = `${tracks.width * pixel}px`;
       tracks.style.height = `${tracks.height * pixel}px`;
@@ -120,10 +141,17 @@ import { MAX_SIZE, RIDE_AT, SWING, TURN_EVERY } from './knobs';
         drawn = 0;
       }
       ink.fillStyle = 'rgb(245 247 255 / 0.6)';
+      // where the run is on a row, in sprite pixels
+      const at = (row: number) => Math.round(run.xs[Math.min(Math.round((row * run.pixel) / STEP), run.xs.length - 1)] / run.pixel);
       for (let row = drawn; row < to; row++) {
-        const x = run.xs[Math.min(Math.round((row * run.pixel) / STEP), run.xs.length - 1)] / run.pixel;
-        ink.fillRect(Math.round(x - SKIS), row, 1, 1);
-        ink.fillRect(Math.round(x + SKIS), row, 1, 1);
+        // on a steep stretch the line can jump more than a pixel between
+        // rows, so each row reaches back to where the last one was
+        const x = at(row);
+        const before = row ? at(row - 1) : x;
+        const from = Math.min(x, before);
+        const width = Math.abs(x - before) + 1;
+        ink.fillRect(from - SKIS, row, width, 1);
+        ink.fillRect(from + SKIS, row, width, 1);
       }
       drawn = to;
     }
@@ -147,9 +175,11 @@ import { MAX_SIZE, RIDE_AT, SWING, TURN_EVERY } from './knobs';
 </script>
 
 <style>
-  /* the run lives in page coordinates, along the left edge */
+  /* the run lives in page coordinates. it passes over the stat rows on
+     phones, so it sits above them (but under their pop-up cards) */
   .skier {
     position: absolute;
+    z-index: 1;
     left: 0;
     top: 0;
     pointer-events: none;
