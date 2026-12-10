@@ -8,10 +8,11 @@
 
   the run is worked out once (and again when the page changes size): a
   wavy line down the gutter left of the content, from the hill to the
-  end of the stats, sampled every few pixels. the tracks are that line
-  drawn twice, a ski's width apart, and revealed as far as the skier has
-  got with stroke-dashoffset. the skier is turned to face along the line
-  wherever it is.
+  end of the stats, sampled every few pixels. the tracks follow that line
+  twice, a ski's width apart, down to wherever the skier has got. they're
+  drawn in the sprite's own pixels: a small canvas, one dot per sprite
+  pixel, blown up with image-rendering: pixelated, so the trail is as
+  blocky as the skier.
 
   the skier is kenney's, from his tiny ski pack (cc0, kenney.nl),
   recolored to the site: orange beanie, pink jacket, lilac trousers, green
@@ -28,10 +29,7 @@ import { MAX_SIZE, RIDE_AT, SWING, TURN_EVERY } from './knobs';
 ---
 
 <div class="skier" data-ride-at={RIDE_AT} data-turn-every={TURN_EVERY} data-swing={SWING} data-max-size={MAX_SIZE} aria-hidden="true">
-  <svg class="skier__tracks">
-    <path class="skier__track" />
-    <path class="skier__track" />
-  </svg>
+  <canvas class="skier__tracks"></canvas>
   <span class="skier__rider"></span>
 </div>
 
@@ -46,18 +44,20 @@ import { MAX_SIZE, RIDE_AT, SWING, TURN_EVERY } from './knobs';
     const turnEvery = Number(skier.dataset.turnEvery);
     const swing = Number(skier.dataset.swing);
     const maxSize = Number(skier.dataset.maxSize);
-    const tracksEl = skier.querySelector<SVGSVGElement>('.skier__tracks')!;
-    const tracks = [...skier.querySelectorAll<SVGPathElement>('.skier__track')];
+    const tracks = skier.querySelector<HTMLCanvasElement>('.skier__tracks')!;
+    const ink = tracks.getContext('2d')!;
     const rider = skier.querySelector<HTMLElement>('.skier__rider')!;
     const calm = prefersCalm();
 
     // the run, in page pixels: where it starts and ends, and a point every
-    // STEP px down it, with how far along the line each one is
+    // STEP px down it
     const STEP = 4;
     // how much of the turn the sprite leans into, and how often it pushes off
     const LEAN = 0.35;
     const PUSH = 48;
-    let run = { top: 0, height: 0, xs: [] as number[], along: [] as number[], size: 24 };
+    let run = { top: 0, height: 0, xs: [] as number[], size: 16, pixel: 1 };
+    // the skis sit this many sprite pixels either side of the middle
+    const SKIS = 3;
 
     function measure() {
       const hill = document.querySelector('.snowfield__hill');
@@ -75,28 +75,25 @@ import { MAX_SIZE, RIDE_AT, SWING, TURN_EVERY } from './knobs';
       const top = hillBox.top + scrollY + hillBox.height * 0.55;
       const height = Math.max(0, reportBox.bottom + scrollY - top - size);
       const xs: number[] = [];
-      const along: number[] = [0];
       for (let y = 0; y <= height; y += STEP) {
         // straight off the hill, then the turns open up
         const ease = Math.min(y / turnEvery, 1);
         xs.push(mid + reach * ease * Math.sin((y / turnEvery) * Math.PI * 2));
-        if (xs.length > 1) along.push(along[along.length - 1] + Math.hypot(xs[xs.length - 1] - xs[xs.length - 2], STEP));
       }
-      run = { top, height, xs, along, size };
+      // one sprite pixel, in page pixels
+      const pixel = size / 16;
+      run = { top, height, xs, size, pixel };
 
       skier.style.top = `${top}px`;
-      tracksEl.setAttribute('width', String(gutter));
-      tracksEl.setAttribute('height', String(height + size));
+      // the canvas counts in sprite pixels; css scales it back up
+      tracks.width = Math.ceil(gutter / pixel) + SKIS + 1;
+      tracks.height = Math.ceil((height + size) / pixel);
+      tracks.style.width = `${tracks.width * pixel}px`;
+      tracks.style.height = `${tracks.height * pixel}px`;
       rider.style.width = `${size}px`;
       rider.style.height = `${size}px`;
       rider.style.backgroundSize = `${size * 2}px ${size}px`;
-      // the two skis' lines, a ski's width either side of the path
-      const gap = size * 0.18;
-      tracks.forEach((track, i) => {
-        const side = i ? gap : -gap;
-        track.setAttribute('d', xs.map((x, j) => `${j ? 'L' : 'M'}${(x + side).toFixed(1)} ${j * STEP}`).join(''));
-        track.style.strokeDasharray = String(along[along.length - 1] + 10);
-      });
+      drawn = 0;
       place();
     }
 
@@ -111,8 +108,24 @@ import { MAX_SIZE, RIDE_AT, SWING, TURN_EVERY } from './knobs';
       rider.style.transform = `translate(${x - run.size / 2}px, ${y - run.size / 2}px) rotate(${-turn * LEAN}deg)`;
       // poles planted, then up, then planted again every PUSH px of slope
       rider.style.backgroundPositionX = Math.floor(y / PUSH) % 2 ? `-${run.size}px` : '0';
-      const total = run.along[run.along.length - 1] + 10;
-      for (const track of tracks) track.style.strokeDashoffset = String(calm ? total : total - run.along[i]);
+      if (!calm) drawTracks(Math.floor(y / run.pixel));
+    }
+
+    // the tracks down to row `to` (in sprite pixels): one dot per row for
+    // each ski. going further down adds rows; scrolling back up wipes them
+    let drawn = 0;
+    function drawTracks(to: number) {
+      if (to < drawn) {
+        ink.clearRect(0, 0, tracks.width, tracks.height);
+        drawn = 0;
+      }
+      ink.fillStyle = 'rgb(245 247 255 / 0.6)';
+      for (let row = drawn; row < to; row++) {
+        const x = run.xs[Math.min(Math.round((row * run.pixel) / STEP), run.xs.length - 1)] / run.pixel;
+        ink.fillRect(Math.round(x - SKIS), row, 1, 1);
+        ink.fillRect(Math.round(x + SKIS), row, 1, 1);
+      }
+      drawn = to;
     }
 
     let queued = false;
@@ -146,14 +159,7 @@ import { MAX_SIZE, RIDE_AT, SWING, TURN_EVERY } from './knobs';
     position: absolute;
     top: 0;
     left: 0;
-    overflow: visible;
-  }
-
-  .skier__track {
-    fill: none;
-    stroke: rgb(245 247 255 / 0.6);
-    stroke-width: 3;
-    stroke-linecap: round;
+    image-rendering: pixelated;
   }
 
   .skier__rider {
