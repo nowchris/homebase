@@ -34,31 +34,8 @@
   const CREDITS = /\s*[([](?:prod\.?|feat\.?|ft\.?|with)\s[^)\]]*[)\]]|\s+-\s+(?:\d{4}\s+)?remaster(?:ed)?.*$/gi;
   const tidy = (title: string) => title.replace(CREDITS, '').trim() || title;
 
-  /*
-    keep each fact whole on one line when it fits, and let it wrap like
-    normal words when it's wider than the sentence itself (a long title on
-    a narrow screen). measured, not guessed from its length: after every
-    render and resize, any group wider than the paragraph gets is-long.
-  */
-  function fitFacts(node: HTMLElement) {
-    const check = () => {
-      for (const group of node.querySelectorAll<HTMLElement>('.intro__group')) {
-        group.classList.remove('is-long');
-        if (group.getBoundingClientRect().width > node.clientWidth) group.classList.add('is-long');
-      }
-    };
-    const resized = new ResizeObserver(check);
-    resized.observe(node);
-    const changed = new MutationObserver(check);
-    changed.observe(node, { childList: true, subtree: true, characterData: true });
-    document.fonts.ready.then(check);
-    return {
-      destroy() {
-        resized.disconnect();
-        changed.disconnect();
-      },
-    };
-  }
+  // U+2060: no width, and no line break either side of it
+  const JOINER = '\u2060';
 
   const now = $derived(live.now ?? initialNow);
   const listening = $derived(now?.status === 'playing');
@@ -102,17 +79,19 @@
   their children, so the tags inside them can sit on their own lines.
 -->
 
-<!-- a fact and its live sprite never wrap apart, and a fact stays on one
-     line unless it's too wide to fit anywhere (fitFacts decides) -->
+<!-- a fact wraps like the words around it, but its live sprite never
+     drops to a line of its own: an invisible word joiner at the end of a
+     live fact holds the sprite to its last word -->
 {#snippet fact(text: string, href: string | null | undefined, kind: string, isLive = false)}
-  <span class="intro__group">{@render word(text, href, kind, isLive)}{@render sprite(kind, isLive)}</span>
+  {@render word(text, href, kind, isLive)}{@render sprite(kind, isLive)}
 {/snippet}
 
 {#snippet word(text: string, href: string | null | undefined, kind: string, isLive: boolean)}
+  {@const words = isLive ? `${text}${JOINER}` : text}
   {#if href}
-    <a class="intro__fact" class:is-live={isLive} data-kind={kind} {href} target="_blank" rel="noopener">{text}</a>
+    <a class="intro__fact" class:is-live={isLive} data-kind={kind} {href} target="_blank" rel="noopener">{words}</a>
   {:else}
-    <span class="intro__fact" class:is-live={isLive} data-kind={kind}>{text}</span>
+    <span class="intro__fact" class:is-live={isLive} data-kind={kind}>{words}</span>
   {/if}
 {/snippet}
 
@@ -169,7 +148,7 @@
   {/if}
 {/snippet}
 
-<p class="intro" aria-live="polite" use:fitFacts>
+<p class="intro" aria-live="polite">
   {#if game && song}
     I’m currently playing {@render fact(game.name, null, 'played', true)} and {@render music()}.
   {:else if game}

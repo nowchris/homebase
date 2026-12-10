@@ -60,21 +60,6 @@ a.intro__fact:focus-visible {
   text-decoration-thickness: var(--intro-lit-line, 0.07em);
 }
 
-/* a fact and its sprite stay together; wider screens keep each fact whole */
-.intro__group {
-  white-space: nowrap;
-}
-
-.intro__group.is-long {
-  white-space: normal;
-}
-
-@media (max-width: 40rem) {
-  .intro__group {
-    white-space: normal;
-  }
-}
-
 .intro__sprite {
   display: inline-block;
   height: 0.72em;
