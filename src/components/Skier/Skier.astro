@@ -73,11 +73,30 @@ import { MAX_SIZE, PHONE_LANE, PHONE_SWING, RIDE_AT, SWING, TURN_EVERY } from '.
     // the skis sit this many sprite pixels either side of the middle
     const SKIS = 3;
 
+    // how far down the page the hill's edge is at x (window px). the svg is
+    // stretched to fit, so its path is sampled and scaled the same way
+    function edgeAt(hill: SVGSVGElement, x: number) {
+      const box = hill.getBoundingClientRect();
+      const view = hill.viewBox.baseVal;
+      const path = hill.querySelector('path')!;
+      const length = path.getTotalLength();
+      let best = { dx: Infinity, y: 0 };
+      for (let i = 0; i <= 200; i++) {
+        const p = path.getPointAtLength((length * i) / 200);
+        if (p.y <= 1) continue; // the flat top, which joins the white above
+        const px = box.left + (p.x / view.width) * box.width;
+        const py = box.top + (p.y / view.height) * box.height;
+        const dx = Math.abs(px - x);
+        // nearest in x; where the side and the curve meet, the lower one
+        if (dx < best.dx - 0.5 || (Math.abs(dx - best.dx) <= 0.5 && py > best.y)) best = { dx, y: py };
+      }
+      return best.y;
+    }
+
     function measure() {
-      const hill = document.querySelector('.snowfield__hill');
+      const hill = document.querySelector<SVGSVGElement>('.snowfield__hill');
       const report = document.querySelector('.report');
       if (!hill || !report) return;
-      const hillBox = hill.getBoundingClientRect();
       const reportBox = report.getBoundingClientRect();
       // the gutter: from the window's edge to where the content starts
       const gutter = reportBox.left;
@@ -92,8 +111,8 @@ import { MAX_SIZE, PHONE_LANE, PHONE_SWING, RIDE_AT, SWING, TURN_EVERY } from '.
         size = 32;
         reach = reportBox.width * phoneSwing;
       }
-      // start on the hill's slope, just below its edge
-      const top = hillBox.top + scrollY + hillBox.height * 0.55;
+      // start standing on the hill's edge, wherever the run begins
+      const top = edgeAt(hill, mid) + scrollY - size * 0.3;
       const height = Math.max(0, reportBox.bottom + scrollY - top - size);
       const xs: number[] = [];
       for (let y = 0; y <= height; y += STEP) {
@@ -120,7 +139,11 @@ import { MAX_SIZE, PHONE_LANE, PHONE_SWING, RIDE_AT, SWING, TURN_EVERY } from '.
 
     function place() {
       if (!run.xs.length) return;
-      const y = calm ? 0 : Math.min(Math.max(scrollY + innerHeight * rideAt - run.top, 0), run.height);
+      // where in the window they ride. if the hill is already above that
+      // line when the page opens, they ride that much higher, so they
+      // always set off from the hill on the first scroll, not before it
+      const line = Math.min(innerHeight * rideAt, run.top);
+      const y = calm ? 0 : Math.min(Math.max(scrollY + line - run.top, 0), run.height);
       const i = Math.min(Math.round(y / STEP), run.xs.length - 1);
       const x = run.xs[i];
       // face along the line: compare with the next point down
