@@ -62,5 +62,9 @@ export function clearEffects(el: FxKit['el'], gap0: number) {
   gsap.to(el.sun, { y: '+=18', duration: 0.4, ease: 'power2.in' });
   gsap.to(el.endgap, { width: 0, duration: 0.4, ease: 'power2.inOut', delay: 0.15 });
   gsap.to(el.gap, { width: gap0, duration: 0.4, ease: 'power2.inOut', delay: 0.15 });
-  gsap.to([el.snow, el.chris], { color: 'var(--color-snow)', duration: 0.4 });
+  // back to the name's own color (cobalt on the snowfield, white elsewhere),
+  // then let the stylesheet have it again
+  const name = [el.snow, el.chris];
+  const ink = getComputedStyle(el.chris.parentElement!).color;
+  gsap.to(name, { color: ink, opacity: 1, duration: 0.4, onComplete: () => gsap.set(name, { clearProps: 'color,opacity' }) });
 }

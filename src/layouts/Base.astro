@@ -13,11 +13,15 @@ import Wordmark from '../components/Bubble/Wordmark.svelte';
 interface Props {
   title?: string;
   description?: string;
+  // the page opens on a white snowfield (the home page), so the header
+  // turns cobalt on white
+  snowy?: boolean;
 }
 
 const {
   title = 'Chris Snow',
   description = 'Web developer at The New School. What I’ve listened to, watched, played and solved over the last 60 days.',
+  snowy = false,
 } = Astro.props;
 
 const pageTitle = title === 'Chris Snow' ? title : `${title} · Chris Snow`;
@@ -45,7 +49,7 @@ const canonical = new URL(Astro.url.pathname, 'https://chris-snow.com');
     <!-- the mosaic dissolve into and out of a case study -->
     <PageTransition />
   </head>
-  <body>
+  <body class:list={{ 'is-snowy': snowy }}>
     <div class="page">
       <header class="site-header">
         <!-- my name, and the speech bubble that types lines about it -->
@@ -108,6 +112,28 @@ const canonical = new URL(Astro.url.pathname, 'https://chris-snow.com');
   .site-footer a:hover,
   .site-nav a[aria-current='page'] {
     color: var(--color-watched);
+  }
+
+  /*
+    on the snowfield the header is cobalt on white: the name, the nav,
+    the speech bubble (white with a cobalt line) and the bubble's effects
+    that were drawn in white. yellow doesn't read on white, so the nav's
+    hover and the focus rings go pink and cobalt.
+  */
+  .is-snowy .site-header {
+    color: var(--color-cobalt);
+    --bubble-fill: #fff;
+    --bubble-line: var(--color-cobalt);
+    --bubble-ink: var(--color-cobalt);
+    --blade: #9aa8f0;
+    --flake: #9aa8f0;
+    --focus: var(--color-cobalt);
+    --sunlit: #f08a24;
+  }
+
+  .is-snowy .site-nav a:hover,
+  .is-snowy .site-nav a[aria-current='page'] {
+    color: var(--color-listened);
   }
 
   .site-footer {

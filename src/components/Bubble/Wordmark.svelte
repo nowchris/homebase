@@ -206,7 +206,7 @@
   </svg>
   {#each ['swordA', 'swordB'] as const as sword}
     <svg class="wordmark__fx wordmark__sword" bind:this={el[sword]} viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M8.6 15.4 L20.6 3.4 L21.2 2.8 L20.9 4.1 Z" fill="#e3e8ff" stroke="#e3e8ff" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+      <path d="M8.6 15.4 L20.6 3.4 L21.2 2.8 L20.9 4.1 Z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
       <path d="M9.6 14.4 L19.4 4.6" stroke="#9aa8f0" stroke-width="0.5" stroke-linecap="round" />
       <path d="M5.9 12.6 L11.4 18.1" stroke="#ffc93c" stroke-width="1.8" stroke-linecap="round" />
       <path d="M8.2 15.8 L4.9 19.1" stroke="#ff8f4a" stroke-width="2" stroke-linecap="round" />
@@ -215,8 +215,8 @@
   {/each}
   <span class="wordmark__fx wordmark__spark" bind:this={el.spark} aria-hidden="true"></span>
   {#each [['f1', 11], ['f2', 9], ['f3', 12], ['f4', 8], ['f5', 10]] as const as [flake, size]}
-    <svg class="wordmark__fx" bind:this={el[flake]} viewBox="0 0 12 12" width={size} height={size} aria-hidden="true">
-      <path d="M6 .5v11M1.2 3.25l9.6 5.5M1.2 8.75l9.6-5.5" stroke="#f5f7ff" stroke-width="1.3" stroke-linecap="round" />
+    <svg class="wordmark__fx wordmark__flake" bind:this={el[flake]} viewBox="0 0 12 12" width={size} height={size} aria-hidden="true">
+      <path d="M6 .5v11M1.2 3.25l9.6 5.5M1.2 8.75l9.6-5.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
     </svg>
   {/each}
   <svg class="wordmark__fx wordmark__ink" bind:this={el.strike} aria-hidden="true"><path /></svg>

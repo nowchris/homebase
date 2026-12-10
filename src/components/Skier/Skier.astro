@@ -1,0 +1,171 @@
+---
+/*
+  how i'd build this: a little skier starts on the snowfield's hill at
+  the top of the home page and slaloms down the left edge as you scroll,
+  leaving two white ski tracks behind on the cobalt. they keep pace with
+  you, riding a little above the middle of the window, and stop at the
+  bottom of the stats.
+
+  the run is worked out once (and again when the page changes size): a
+  wavy line down the gutter left of the content, from the hill to the
+  end of the stats, sampled every few pixels. the tracks are that line
+  drawn twice, a ski's width apart, and revealed as far as the skier has
+  got with stroke-dashoffset. the skier is turned to face along the line
+  wherever it is.
+
+  the skier is seen from above and behind, heading down the page: a pink
+  puffer jacket, an orange beanie with a pompom, green skis and poles.
+
+  reduced motion: the skier waits at the top of the run, no tracks.
+*/
+import { RIDE_AT, SIZE, SWING, TURN_EVERY } from './knobs';
+---
+
+<div class="skier" data-ride-at={RIDE_AT} data-turn-every={TURN_EVERY} data-swing={SWING} data-size={SIZE.join(',')} aria-hidden="true">
+  <svg class="skier__tracks">
+    <path class="skier__track" />
+    <path class="skier__track" />
+  </svg>
+  <svg class="skier__rider" viewBox="0 0 40 56">
+    <!-- poles, trailing back from the hands -->
+    <path d="M9 31 6 11M31 31l3-20" stroke="#e3e8ff" stroke-width="1.6" stroke-linecap="round" />
+    <circle cx="6" cy="11" r="1.8" fill="none" stroke="#e3e8ff" stroke-width="1.2" />
+    <circle cx="34" cy="11" r="1.8" fill="none" stroke="#e3e8ff" stroke-width="1.2" />
+    <!-- skis, tips curling up at the front -->
+    <rect x="12" y="12" width="4.5" height="42" rx="2.25" fill="#c8f560" />
+    <rect x="23.5" y="12" width="4.5" height="42" rx="2.25" fill="#c8f560" />
+    <!-- the puffer jacket, with a quilted line across it -->
+    <ellipse cx="20" cy="31" rx="10.5" ry="11.5" fill="#ff6fb5" />
+    <path d="M10.5 33.5q9.5 3 19 0" stroke="#e85a9f" stroke-width="1.3" fill="none" stroke-linecap="round" />
+    <!-- scarf -->
+    <path d="M12.5 24q7.5 3.5 15 0" stroke="#ffc93c" stroke-width="3.2" fill="none" stroke-linecap="round" />
+    <!-- beanie and pompom -->
+    <circle cx="20" cy="19" r="6.4" fill="#ff8f4a" />
+    <path d="M13.8 20.6q6.2 2.6 12.4 0" stroke="#f5f7ff" stroke-width="2" fill="none" stroke-linecap="round" />
+    <circle cx="20" cy="11.6" r="3.1" fill="#f5f7ff" />
+  </svg>
+</div>
+
+<script>
+  import { prefersCalm } from '../../lib/motion/calm';
+
+  const skier = document.querySelector<HTMLElement>('.skier');
+  if (skier) ride(skier);
+
+  function ride(skier: HTMLElement) {
+    const rideAt = Number(skier.dataset.rideAt);
+    const turnEvery = Number(skier.dataset.turnEvery);
+    const swing = Number(skier.dataset.swing);
+    const [minSize, maxSize] = skier.dataset.size!.split(',').map(Number);
+    const tracksEl = skier.querySelector<SVGSVGElement>('.skier__tracks')!;
+    const tracks = [...skier.querySelectorAll<SVGPathElement>('.skier__track')];
+    const rider = skier.querySelector<SVGSVGElement>('.skier__rider')!;
+    const calm = prefersCalm();
+
+    // the run, in page pixels: where it starts and ends, and a point every
+    // STEP px down it, with how far along the line each one is
+    const STEP = 4;
+    let run = { top: 0, height: 0, xs: [] as number[], along: [] as number[], size: 24 };
+
+    function measure() {
+      const hill = document.querySelector('.snowfield__hill');
+      const report = document.querySelector('.report');
+      if (!hill || !report) return;
+      const hillBox = hill.getBoundingClientRect();
+      const reportBox = report.getBoundingClientRect();
+      // the gutter: from the window's edge to where the content starts
+      const gutter = reportBox.left;
+      const mid = gutter / 2;
+      const size = Math.max(minSize, Math.min(maxSize, gutter * 0.6));
+      const reach = Math.max(0, gutter * swing - size * 0.15);
+      // start on the hill's slope, near its lowest point on the left
+      const top = hillBox.top + scrollY + hillBox.height * 0.55;
+      const height = Math.max(0, reportBox.bottom + scrollY - top - size);
+      const xs: number[] = [];
+      const along: number[] = [0];
+      for (let y = 0; y <= height; y += STEP) {
+        // straight off the hill, then the turns open up
+        const ease = Math.min(y / turnEvery, 1);
+        xs.push(mid + reach * ease * Math.sin((y / turnEvery) * Math.PI * 2));
+        if (xs.length > 1) along.push(along[along.length - 1] + Math.hypot(xs[xs.length - 1] - xs[xs.length - 2], STEP));
+      }
+      run = { top, height, xs, along, size };
+
+      skier.style.top = `${top}px`;
+      tracksEl.setAttribute('width', String(gutter));
+      tracksEl.setAttribute('height', String(height + size));
+      rider.style.width = `${size}px`;
+      rider.style.height = `${size * 1.4}px`;
+      // the two skis' lines, a ski's width either side of the path
+      const gap = size * 0.16;
+      tracks.forEach((track, i) => {
+        const side = i ? gap : -gap;
+        track.setAttribute('d', xs.map((x, j) => `${j ? 'L' : 'M'}${(x + side).toFixed(1)} ${j * STEP}`).join(''));
+        track.style.strokeDasharray = String(along[along.length - 1] + 10);
+      });
+      place();
+    }
+
+    function place() {
+      if (!run.xs.length) return;
+      const y = calm ? 0 : Math.min(Math.max(scrollY + innerHeight * rideAt - run.top, 0), run.height);
+      const i = Math.min(Math.round(y / STEP), run.xs.length - 1);
+      const x = run.xs[i];
+      // face along the line: compare with the next point down
+      const next = run.xs[Math.min(i + 1, run.xs.length - 1)];
+      const turn = (Math.atan2(next - x, STEP) * 180) / Math.PI;
+      rider.style.transform = `translate(${x - run.size / 2}px, ${y - run.size * 0.7}px) rotate(${-turn}deg)`;
+      const total = run.along[run.along.length - 1] + 10;
+      for (const track of tracks) track.style.strokeDashoffset = String(calm ? total : total - run.along[i]);
+    }
+
+    let queued = false;
+    const onScroll = () => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        place();
+      });
+    };
+
+    measure();
+    document.fonts.ready.then(measure);
+    // the stats and the intro change height as they fill in
+    new ResizeObserver(() => measure()).observe(document.body);
+    addEventListener('scroll', onScroll, { passive: true });
+  }
+</script>
+
+<style>
+  /* the run lives in page coordinates, along the left edge */
+  .skier {
+    position: absolute;
+    left: 0;
+    top: 0;
+    pointer-events: none;
+  }
+
+  .skier__tracks {
+    position: absolute;
+    top: 0;
+    left: 0;
+    overflow: visible;
+  }
+
+  .skier__track {
+    fill: none;
+    stroke: rgb(245 247 255 / 0.55);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+  }
+
+  .skier__rider {
+    position: absolute;
+    top: 0;
+    left: 0;
+    overflow: visible;
+    transform-origin: 50% 50%;
+    will-change: transform;
+  }
+</style>

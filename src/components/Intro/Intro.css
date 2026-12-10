@@ -2,6 +2,10 @@
   the intro sentence: the loudest thing on the page, so it gets the
   display face big. the glue words are narrow and quiet; the facts are
   wide, heavy and in their stat's color, so they read first.
+
+  on the home page it sits on the white snowfield, which sets the custom
+  properties below (--intro-words and friends); the fallbacks are the
+  cobalt look.
 */
 .intro {
   --intro-size: clamp(2rem, 4.4vw, 3.75rem);
@@ -11,19 +15,19 @@
   line-height: 1.16;
   font-weight: 500;
   font-stretch: 80%;
-  color: var(--color-frost);
+  color: var(--intro-words, var(--color-frost));
   text-wrap: pretty;
 }
 
 .intro__fact {
   font-weight: 850;
   font-stretch: 125%;
-  color: var(--color-snow);
+  color: var(--intro-fact, var(--color-snow));
   text-decoration: underline;
   text-decoration-thickness: 0.07em;
   text-underline-offset: 0.12em;
   text-decoration-color: var(--fact-color);
-  transition: color var(--dur-quick);
+  transition: color var(--dur-quick), text-decoration-thickness var(--dur-quick);
   /* last resort: a single word wider than the line (rare, but titles exist) breaks mid-word */
   overflow-wrap: anywhere;
 }
@@ -35,7 +39,8 @@
 
 a.intro__fact:hover,
 a.intro__fact:focus-visible {
-  color: var(--fact-color);
+  color: var(--intro-lit, var(--fact-color));
+  text-decoration-thickness: var(--intro-lit-line, 0.07em);
 }
 
 /*
@@ -44,7 +49,8 @@ a.intro__fact:focus-visible {
   marching space invader for a game.
 */
 .intro__fact.is-live {
-  color: var(--fact-color);
+  color: var(--intro-lit, var(--fact-color));
+  text-decoration-thickness: var(--intro-lit-line, 0.07em);
 }
 
 /* a fact and its sprite stay together; wider screens keep each fact whole */
@@ -84,7 +90,7 @@ a.intro__fact:focus-visible {
 }
 
 .intro__live:focus-visible .intro__sprite {
-  outline: 2px solid var(--color-snow);
+  outline: 2px solid var(--intro-fact, var(--color-snow));
   outline-offset: 0.08em;
   border-radius: 2px;
 }
@@ -100,8 +106,8 @@ a.intro__fact:focus-visible {
   gap: 0.1rem;
   padding: 0.45rem 0.85rem;
   border-radius: var(--radius-pill);
-  background: var(--color-snow);
-  color: var(--color-cobalt-deep);
+  background: var(--pill-bg, var(--color-snow));
+  color: var(--pill-ink, var(--color-cobalt-deep));
   font-size: 0.8125rem;
   font-weight: 450;
   font-stretch: 100%;
@@ -172,7 +178,7 @@ a.intro__fact:focus-visible {
 }
 
 .intro__stars {
-  color: var(--color-watched);
+  color: var(--intro-stars, var(--color-watched));
   font-stretch: 100%;
   letter-spacing: -0.04em;
   white-space: nowrap;

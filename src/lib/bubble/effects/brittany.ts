@@ -21,7 +21,7 @@ export function brittany({ el, box, tl }: FxKit) {
 
   tl.set(el.strike, { x: c.x - 4, y: c.y, opacity: 1 }, 0.2)
     .to(stroke, { strokeDashoffset: 0, duration: 0.55, ease: 'power1.inOut' }, 0.2)
-    .to(el.chris, { color: 'rgb(245 247 255 / 0.55)', duration: 0.4 }, 0.45)
+    .to(el.chris, { opacity: 0.55, duration: 0.4 }, 0.45)
     // clip-path from the right edge reads like it's being written left to right
     .fromTo(
       el.britt,

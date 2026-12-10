@@ -2,6 +2,11 @@
   the wordmark and its speech bubble. every overlay is absolutely placed
   at 0,0 and moved by gsap with transforms, so nothing here pushes the
   header around.
+
+  the colors that have to change on a light background (the home page's
+  snowfield) are custom properties with the cobalt look as the fallback:
+  --bubble-fill, --bubble-line, --bubble-ink, --blade, --flake, and
+  --sunlit (the color "snow" warms to in the sunrise).
 */
 .wordmark {
   position: relative;
@@ -59,6 +64,11 @@
 .wordmark__sword {
   width: 32px;
   height: 32px;
+  color: var(--blade, var(--color-mist));
+}
+
+.wordmark__flake {
+  color: var(--flake, var(--color-snow));
 }
 
 .wordmark__spark {
@@ -116,8 +126,8 @@
   top: 0;
   left: 0;
   overflow: visible;
-  fill: var(--color-cobalt-raised);
-  stroke: var(--color-mist);
+  fill: var(--bubble-fill, var(--color-cobalt-raised));
+  stroke: var(--bubble-line, var(--color-mist));
   stroke-width: 1.25;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -130,7 +140,7 @@
   font-size: 23px;
   font-weight: 500;
   line-height: 1.2;
-  color: var(--color-snow);
+  color: var(--bubble-ink, var(--color-snow));
 }
 
 .wordmark__caret {
@@ -149,7 +159,7 @@
 }
 
 .wordmark__bubble:focus-visible {
-  outline: 2px solid var(--color-watched);
+  outline: 2px solid var(--focus, var(--color-watched));
   outline-offset: 4px;
   border-radius: 14px;
 }

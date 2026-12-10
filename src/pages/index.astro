@@ -20,6 +20,7 @@ import Base from '../layouts/Base.astro';
 import Brewing from '../components/Brewing/Brewing.astro';
 import Intro from '../components/Intro/Intro.svelte';
 import NowPlaying from '../components/NowPlaying/NowPlaying.svelte';
+import Skier from '../components/Skier/Skier.astro';
 import StatList from '../components/StatRow/StatList.svelte';
 import WorkList from '../components/WorkList.astro';
 import { stats } from '../stats';
@@ -84,16 +85,25 @@ const rows = stats.map((s) => {
 });
 ---
 
-<Base>
+<Base snowy>
   <section class="report">
-    <!-- renders nothing: it polls now playing for the intro and the listened row -->
-    <NowPlaying client:load />
-    <Intro client:load {initialNow} lastSeen={lastGame} {film} {video} />
+    <!-- the intro sits on a white snowfield that runs up behind the header
+         and ends in a rolling hill -->
+    <div class="snowfield">
+      <!-- renders nothing: it polls now playing for the intro and the listened row -->
+      <NowPlaying client:load />
+      <Intro client:load {initialNow} lastSeen={lastGame} {film} {video} />
+      <svg class="snowfield__hill" viewBox="0 0 1440 200" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 0H1440V64C1320 96 1220 40 1080 52C900 68 760 170 470 188C300 198 140 176 0 150Z" />
+      </svg>
+    </div>
     <header class="window" id="now">
       <p class="window__dates">{shortDay(windows.from)} – {shortDay(windows.to)}</p>
       <h1 class="window__title">In the last <span class="window__days">{WINDOW_DAYS} days</span> I’ve…</h1>
     </header>
     <StatList client:load {rows} />
+    <!-- comes down the left edge from the hill as you scroll -->
+    <Skier />
   </section>
 
   <WorkList>
@@ -105,6 +115,51 @@ const rows = stats.map((s) => {
 <style>
   .report {
     padding-bottom: var(--spacing-section);
+  }
+
+  /*
+    the snowfield: white from the very top of the page down to the hill.
+    the white is a layer behind the intro, as wide as the window, reaching
+    up past the header (the page can't scroll above its top, so the
+    overshoot is never seen). the hill is the same white, hanging below,
+    and the window header leaves room for it.
+  */
+  .snowfield {
+    --hill: clamp(4.5rem, 11vw, 10.5rem);
+    position: relative;
+    margin-bottom: var(--hill);
+    padding-bottom: 1rem;
+    /* the intro, cobalt on white */
+    --intro-words: #4f5cd4;
+    --intro-fact: var(--color-cobalt);
+    --intro-lit: var(--color-cobalt);
+    --intro-lit-line: 0.14em;
+    --intro-stars: #f0a500;
+    --pill-bg: var(--color-cobalt);
+    --pill-ink: var(--color-snow);
+    --focus: var(--color-cobalt);
+  }
+
+  .snowfield::before,
+  .snowfield__hill {
+    position: absolute;
+    z-index: -1;
+    left: 50%;
+    width: 100vw;
+    transform: translateX(-50%);
+  }
+
+  .snowfield::before {
+    content: '';
+    top: -40rem;
+    bottom: 0;
+    background: var(--color-snow);
+  }
+
+  .snowfield__hill {
+    top: calc(100% - 1px);
+    height: var(--hill);
+    fill: var(--color-snow);
   }
 
   /*
