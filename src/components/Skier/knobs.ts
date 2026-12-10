@@ -17,5 +17,5 @@ export const MAX_SIZE = 48;
 
 // phones: where the run sits across the content (a share of its width,
 // from the left) and how far it swings either side
-export const PHONE_LANE = 0.72;
-export const PHONE_SWING = 0.2;
+export const PHONE_LANE = 0.80;
+export const PHONE_SWING = 0.1;
