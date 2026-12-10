@@ -19,6 +19,13 @@
   text-wrap: pretty;
 }
 
+/* phones: closer to the header, with a little room above the hill */
+@media (max-width: 40rem) {
+  .intro {
+    margin: 1rem 0 1.5rem;
+  }
+}
+
 .intro__fact {
   font-weight: 850;
   font-stretch: 125%;
