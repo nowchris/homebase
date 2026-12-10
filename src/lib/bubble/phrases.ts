@@ -12,15 +12,15 @@ export interface Phrase {
 
 export const PHRASES: Phrase[] = [
   { text: 'yes, i’ve seen game of thrones', effect: 'swords' },
-  { text: 'like the weather!', effect: 'snowfall' },
   { text: 'weirdly enough my favorite season is not winter', effect: 'sunrise' },
+  { text: 'yup, like the weather!', effect: 'snowfall' },
   { text: 'fun fact: family trees show it used to be snowden', effect: 'snowden' },
-  { text: 'can you believe they mispronounced it at my graduation?', effect: 'gradcap' },
-  { text: 'unfortunately not related to brittany', effect: 'brittany' },
+  { text: 'can you believe they mispronounced my last name at graduation?', effect: 'gradcap' },
+  { text: 'unfortunately not related to brittany, love her movies!', effect: 'brittany' },
 ];
 
 // typing feel, in milliseconds
 export const TYPE_EVERY = 48;
 export const ERASE_EVERY = 22;
 // a new line on its own this often; a click skips ahead
-export const CYCLE_EVERY = 30_000;
+export const CYCLE_EVERY = 6_500;
