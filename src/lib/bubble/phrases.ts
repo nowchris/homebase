@@ -16,7 +16,7 @@ export const PHRASES: Phrase[] = [
   { text: 'yup, like the weather!', effect: 'snowfall' },
   { text: 'fun fact: family trees show it used to be snowden', effect: 'snowden' },
   { text: 'can you believe they mispronounced my last name at graduation?', effect: 'gradcap' },
-  { text: 'unfortunately not related to brittany, love her movies!', effect: 'brittany' },
+  { text: 'unfortunately not related to brittany', effect: 'brittany' },
 ];
 
 // typing feel, in milliseconds
