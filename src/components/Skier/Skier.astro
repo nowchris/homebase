@@ -25,9 +25,15 @@
   sharp, and only leans a little into the turns, since pixel art doesn't
   like being rotated far.
 
-  reduced motion: the skier waits at the top of the run, no tracks.
+  tap the skier and they do a trick: a jump with a full spin, sailing
+  some way down the run and landing further on, which leaves a gap in the
+  tracks. from then on they ride that far ahead of the usual spot. scroll
+  back up past where they took off and the jump never happened.
+
+  reduced motion: the skier waits at the top of the run, no tracks, no
+  tricks.
 */
-import { MAX_SIZE, PHONE_LANE, PHONE_SWING, RIDE_AT, SWING, TURN_EVERY, TURN_TIME, TURN_WIDTH } from './knobs';
+import { MAX_SIZE, PHONE_LANE, PHONE_SWING, RIDE_AT, SWING, TRICK_AIR, TRICK_JUMP, TURN_EVERY, TURN_TIME, TURN_WIDTH } from './knobs';
 ---
 
 <div
@@ -40,6 +46,8 @@ import { MAX_SIZE, PHONE_LANE, PHONE_SWING, RIDE_AT, SWING, TURN_EVERY, TURN_TIM
   data-max-size={MAX_SIZE}
   data-phone-lane={PHONE_LANE}
   data-phone-swing={PHONE_SWING}
+  data-trick-jump={TRICK_JUMP}
+  data-trick-air={TRICK_AIR}
   aria-hidden="true"
 >
   <canvas class="skier__tracks"></canvas>
@@ -62,6 +70,8 @@ import { MAX_SIZE, PHONE_LANE, PHONE_SWING, RIDE_AT, SWING, TURN_EVERY, TURN_TIM
     const phoneLane = Number(skier.dataset.phoneLane);
     const phoneSwing = Number(skier.dataset.phoneSwing);
     const maxSize = Number(skier.dataset.maxSize);
+    const trickJump = Number(skier.dataset.trickJump);
+    const trickAir = Number(skier.dataset.trickAir) * 1000;
     const tracks = skier.querySelector<HTMLCanvasElement>('.skier__tracks')!;
     const ink = tracks.getContext('2d')!;
     const rider = skier.querySelector<HTMLElement>('.skier__rider')!;
@@ -76,6 +86,18 @@ import { MAX_SIZE, PHONE_LANE, PHONE_SWING, RIDE_AT, SWING, TURN_EVERY, TURN_TIM
     let run = { top: 0, height: 0, xs: [] as number[], size: 16, pixel: 1 };
     // the skis sit this many sprite pixels either side of the middle
     const SKIS = 3;
+
+    /*
+      the tricks so far. each one remembers where the scroll had them
+      (`base`, before any jumps), where they took off on the run and how
+      far they flew. every jump at or above the scroll puts them that much
+      further down; one the scroll has gone back above is forgotten.
+      `air` is the jump in flight, if there is one
+    */
+    let jumps: { base: number; from: number; length: number }[] = [];
+    let air: { jump: (typeof jumps)[number]; start: number } | null = null;
+    // how high they get, as a share of their size (they grow, seen from above)
+    const LIFT = 0.6;
 
     // how far down the page the hill's edge is at x (window px). the svg is
     // stretched to fit, so its path is sampled and scaled the same way
@@ -182,17 +204,63 @@ import { MAX_SIZE, PHONE_LANE, PHONE_SWING, RIDE_AT, SWING, TURN_EVERY, TURN_TIM
       // line when the page opens, they ride that much higher, so they
       // always set off from the hill on the first scroll, not before it
       const line = Math.min(innerHeight * rideAt, run.top);
-      const y = calm ? 0 : Math.min(Math.max(scrollY + line - run.top, 0), run.height);
+      const base = calm ? 0 : Math.min(Math.max(scrollY + line - run.top, 0), run.height);
+      // scrolled back above a take-off: that jump never happened
+      if (jumps.some((jump) => base < jump.base)) {
+        jumps = jumps.filter((jump) => base >= jump.base);
+        if (air && !jumps.includes(air.jump)) air = null;
+        drawn = Infinity;
+      }
+      const ahead = jumps.reduce((sum, jump) => sum + jump.length, 0);
+      let y = Math.min(base + ahead, run.height);
+      // in the air: from the take-off to where they'd be now, up and over
+      let lift = 0;
+      let spin = 0;
+      if (air) {
+        const t = Math.min((performance.now() - air.start) / trickAir, 1);
+        y = air.jump.from + (y - air.jump.from) * (1 - (1 - t) ** 2);
+        lift = Math.sin(Math.PI * t);
+        spin = 360 * t;
+        if (t === 1) air = null;
+      }
       const i = Math.min(Math.round(y / STEP), run.xs.length - 1);
       const x = run.xs[i];
       // face along the line: compare with the next point down
       const next = run.xs[Math.min(i + 1, run.xs.length - 1)];
       const turn = (Math.atan2(next - x, STEP) * 180) / Math.PI;
-      rider.style.transform = `translate(${x - run.size / 2}px, ${y - run.size / 2}px) rotate(${-turn * LEAN}deg)`;
+      rider.style.transform = `translate(${x - run.size / 2}px, ${y - run.size / 2}px) rotate(${spin - turn * LEAN}deg) scale(${1 + lift * LIFT})`;
       // poles planted, then up, then planted again every PUSH px of slope
       rider.style.backgroundPositionX = Math.floor(y / PUSH) % 2 ? `-${run.size}px` : '0';
       if (!calm) drawTracks(Math.floor(y / run.pixel));
+      // keep flying, one frame at a time (scrolling calls place() too)
+      if (air && !flight) {
+        flight = true;
+        requestAnimationFrame(() => {
+          flight = false;
+          place();
+        });
+      }
     }
+    let flight = false;
+
+    function trick() {
+      if (calm || air || !run.xs.length) return;
+      const line = Math.min(innerHeight * rideAt, run.top);
+      const base = Math.min(Math.max(scrollY + line - run.top, 0), run.height);
+      const from = Math.min(base + jumps.reduce((sum, jump) => sum + jump.length, 0), run.height);
+      // as far as the run goes, if that's not as far as a jump
+      const length = Math.min(trickJump, run.height - from);
+      if (length < run.size) return;
+      const jump = { base, from, length };
+      jumps.push(jump);
+      air = { jump, start: performance.now() };
+      place();
+    }
+    rider.addEventListener('click', trick);
+
+    // no tracks while they're in the air: true for a row inside a jump
+    const flying = (row: number) =>
+      jumps.some((jump) => row * run.pixel > jump.from && row * run.pixel < jump.from + jump.length);
 
     // the tracks down to row `to` (in sprite pixels): one dot per row for
     // each ski. going further down adds rows; scrolling back up wipes them
@@ -214,10 +282,12 @@ import { MAX_SIZE, PHONE_LANE, PHONE_SWING, RIDE_AT, SWING, TURN_EVERY, TURN_TIM
       // where the run is on a row, in sprite pixels
       const at = (row: number) => Math.round(run.xs[Math.min(Math.round((row * run.pixel) / STEP), run.xs.length - 1)] / run.pixel);
       for (let row = drawn; row < to; row++) {
+        if (flying(row)) continue;
         // on a steep stretch the line can jump more than a pixel between
-        // rows, so each row reaches back to where the last one was
+        // rows, so each row reaches back to where the last one was (unless
+        // that was in the air)
         const x = at(row);
-        const before = row ? at(row - 1) : x;
+        const before = row && !flying(row - 1) ? at(row - 1) : x;
         const from = Math.min(x, before);
         const width = Math.abs(x - before) + 1;
         ink.fillRect(from - SKIS, row, width, 1);
@@ -276,5 +346,8 @@ import { MAX_SIZE, PHONE_LANE, PHONE_SWING, RIDE_AT, SWING, TURN_EVERY, TURN_TIM
     image-rendering: pixelated;
     transform-origin: 50% 50%;
     will-change: transform;
+    /* the run lets clicks through; the skier takes them, for a trick */
+    pointer-events: auto;
+    cursor: pointer;
   }
 </style>

@@ -25,3 +25,8 @@ export const MAX_SIZE = 48;
 // from the left) and how far it swings either side
 export const PHONE_LANE = 0.80;
 export const PHONE_SWING = 0.1;
+
+// tap the skier and they do a trick: a spinning jump down the run, landing
+// this many px of page further on, after this many seconds in the air
+export const TRICK_JUMP = 240;
+export const TRICK_AIR = 0.8;
