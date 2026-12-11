@@ -28,5 +28,5 @@ export const PHONE_SWING = 0.1;
 
 // tap the skier and they do a trick: a spinning jump down the run, landing
 // this many px of page further on, after this many seconds in the air
-export const TRICK_JUMP = 240;
+export const TRICK_JUMP = 100;
 export const TRICK_AIR = 0.8;
