@@ -11,6 +11,12 @@ export const RIDE_AT = 0.45;
 export const TURN_EVERY = 260;
 export const SWING = 0.28;
 
+// but no two turns are quite alike. each one takes between these shares
+// of the usual time to get across, and swings between these shares of
+// the full width. closer together reads steadier, further apart wilder
+export const TURN_TIME = [0.7, 1.4];
+export const TURN_WIDTH = [0.6, 1];
+
 // how big the skier can get, in px: the 16px sprite at 1×, 2× or 3×,
 // the biggest that fits the gutter
 export const MAX_SIZE = 48;
