@@ -149,7 +149,9 @@
 {/snippet}
 
 <p class="intro" aria-live="polite">
-  {#if game && song}
+  {#if game && song && listening}
+    I’m playing {@render fact(game.name, null, 'played', true)} while {@render music()}.
+  {:else if game && song}
     I’m currently playing {@render fact(game.name, null, 'played', true)} and {@render music()}.
   {:else if game}
     I’m currently playing {@render fact(game.name, null, 'played', true)}.
