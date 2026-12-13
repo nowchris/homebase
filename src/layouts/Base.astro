@@ -45,14 +45,14 @@ const canonical = new URL(Astro.url.pathname, 'https://chris-snow.com');
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <meta property="og:site_name" content="Chris Snow" />
-    <!-- the card's picture: the home page in miniature, the speech bubble
-         over my name on the snowfield, a few stat bars and the skier coming
-         down the hill. no numbers, since they'd go stale (public/og.png,
+    <!-- the card's picture: the home page in miniature, my name on the
+         snowfield, a few stat bars and the skier coming down the hill. no
+         numbers or labels, it's the look (public/og.png,
          1200 × 630, the size the previews crop to) -->
     <meta property="og:image" content="https://chris-snow.com/og.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Chris Snow in big blue letters with a speech bubble, over colorful stat bars and a little pixel skier coming down a snowy hill" />
+    <meta property="og:image:alt" content="Chris Snow, full stack developer, over colorful stat bars and a little pixel skier coming down a snowy hill" />
     <!-- x and bluesky read open graph too, but only show the big picture when asked -->
     <meta name="twitter:card" content="summary_large_image" />
 
