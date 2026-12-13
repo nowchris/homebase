@@ -47,7 +47,16 @@
   width: 84px;
   height: 84px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgb(255 201 60 / 0.6) 0%, rgb(255 201 60 / 0.18) 45%, rgb(255 201 60 / 0) 70%);
+  /* eased: more stops, falling off along a curve, so the glow has no hard rim */
+  background: radial-gradient(
+    circle,
+    rgb(255 201 60 / 0.6) 0%,
+    rgb(255 201 60 / 0.42) 18%,
+    rgb(255 201 60 / 0.26) 34%,
+    rgb(255 201 60 / 0.13) 48%,
+    rgb(255 201 60 / 0.05) 60%,
+    rgb(255 201 60 / 0) 70%
+  );
 }
 
 .wordmark__sun {
