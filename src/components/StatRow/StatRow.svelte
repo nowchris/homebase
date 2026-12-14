@@ -33,8 +33,9 @@
     unit: readonly [string, string];
     value?: number;       // the last 60 days; undefined until data exists
     percent?: number;     // how full the bar is, 0 to 100 (the larger of the two windows is full)
-    prevAt?: number | null;   // where the 60 days before landed on the same bar, 0 to 100
-    compare?: string;         // "+24% vs the 60 days before", or "tracking since Dec 2"
+    prevAt?: number | null;   // where the tick sits on the same bar, 0 to 100 (where it was a week ago)
+    tickLabel?: string;       // what the tick is, shown when it's hovered: "a week ago"
+    compare?: string;         // "busier than usual", "running on empty", or "tracking since Dec 2"
     trend?: 'up' | 'down' | 'flat' | null;
     note?: string;        // e.g. "Krillion"
     status?: 'ready' | 'empty' | 'approx';  // 'state' would clash with svelte's $state rune
@@ -52,6 +53,7 @@
     value,
     percent = 0,
     prevAt = null,
+    tickLabel = '',
     compare = '',
     trend = null,
     note = '',
@@ -508,8 +510,9 @@
   <div class="stat-row__track">
     <span class="stat-row__bar" style:width="{hasData ? percent : 0}%" bind:this={barEl} aria-hidden="true"></span>
     {#if hasData && prevAt !== null}
-      <!-- where the 60 days before landed: past it is up, short of it is down -->
-      <span class="stat-row__tick" style:left="{prevAt}%" aria-hidden="true"></span>
+      <!-- where the bar was a week ago: past it is up, short of it is down.
+           hovering it says so -->
+      <span class="stat-row__tick" style:left="{prevAt}%" data-label={tickLabel || undefined} aria-hidden="true"></span>
     {/if}
     {#if showMarker}
       <button

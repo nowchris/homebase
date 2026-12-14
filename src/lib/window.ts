@@ -31,6 +31,7 @@ import type { Highlight } from './summaries';
 import { addDays, easternDay, startOfDay } from './months';
 import { countStreams, countStreamsSince } from './statsfm';
 import { gamesBetween, type Span } from '../stats/played/between';
+import { HISTORY_KEY, type History } from './rank';
 
 export const WINDOW_DAYS = 60;
 // how far back "usual" looks, in days
@@ -53,6 +54,7 @@ export interface Windows {
   from: string; // first day of the current window, 'YYYY-MM-DD'
   to: string;   // today
   stats: Partial<Record<StatKey, WindowStat>>;
+  history: History | null; // past 60-day totals the bars rank against (src/rank)
 }
 
 // a window as moments (for timestamps) and as days (for 'YYYY-MM-DD' columns)
@@ -91,7 +93,7 @@ const usualStart = (r: ReturnType<typeof ranges>, first: string | null) => (firs
 /* ── plain counts: one table, one date column ─────────────────────────── */
 
 // what each counted stat counts. `iso` columns hold timestamps, the rest 'YYYY-MM-DD'
-const COUNTS = {
+export const COUNTS = {
   watched: { table: 'film_watches', column: 'watched_date', iso: false, where: '1 = 1' },
   solved: { table: 'puzzles', column: 'day', iso: false, where: 'solved = 1' },
   saved: { table: 'saved_videos', column: 'added_at', iso: true, where: '1 = 1' },
@@ -135,7 +137,7 @@ async function listenedStat(r: ReturnType<typeof ranges>, now: Date): Promise<Om
 
 /* ── played: hours, steam + discord ───────────────────────────────────── */
 
-const playedMinutes = async (db: D1Database, x: Range, withSteam = true) =>
+export const playedMinutes = async (db: D1Database, x: Range, withSteam = true) =>
   (await gamesBetween(db, x, withSteam)).reduce((sum, g) => sum + g.minutes, 0);
 
 async function playedStat(db: D1Database, r: ReturnType<typeof ranges>, now: Date): Promise<Omit<WindowStat, 'highlight'>> {
@@ -195,13 +197,17 @@ export async function getWindows(env: Env, now = new Date()): Promise<Windows> {
     safe(countStat(db, 'wished', r, now), failed()),
     safe(highlights(db, r.from.slice(0, 7)), new Map<StatKey, Highlight>()),
   ]);
+  const history = await safe(
+    db.prepare('SELECT value FROM app_state WHERE key = ?').bind(HISTORY_KEY).first<{ value: string }>().then((row) => (row ? (JSON.parse(row.value) as History) : null)),
+    null
+  );
 
   const counted = { listened, watched, played, solved, saved, wished };
   const stats: Windows['stats'] = {};
   for (const [stat, w] of Object.entries(counted) as [StatKey, Omit<WindowStat, 'highlight'>][]) {
     stats[stat] = { ...w, highlight: cards.get(stat) ?? null };
   }
-  const windows: Windows = { from: r.from, to: r.today, stats };
+  const windows: Windows = { from: r.from, to: r.today, stats, history };
 
   // a failed source isn't cached, so the next visit tries it again
   const complete = Object.values(counted).every((w) => w.value !== null);

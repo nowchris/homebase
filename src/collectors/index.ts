@@ -21,6 +21,7 @@ import { solved } from '../stats/solved/collector';
 import { syncCommands, syncChangedCommands } from '../discord/sync';
 import { sessions } from '../stats/played/sessions';
 import { wrap } from '../wrap/collector';
+import { ranks } from '../rank/collector';
 
 export interface Collector {
   name: string;
@@ -37,7 +38,8 @@ export interface Collector {
 // sessions is the every-other-minute game check (see src/stats/played/sessions.ts).
 // krillion and coffee come in through slash commands, so they need no schedule.
 // wrap drafts the weekly intro sentence on sunday nights (see src/wrap)
-const collectors: Collector[] = [listened, watched, played, solved, saved, wished, syncCommands, sessions, syncChangedCommands, wrap];
+// ranks works out the past totals the home page's bars rank against (see src/rank)
+const collectors: Collector[] = [listened, watched, played, solved, saved, wished, syncCommands, sessions, syncChangedCommands, wrap, ranks];
 
 /*
   a test run: set this to a minute a few minutes from now (UTC, ISO

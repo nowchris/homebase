@@ -32,6 +32,8 @@ import { lastPlayed } from '../lib/last-played';
 import { currentlyPlaying } from '../lib/now-playing-source';
 import { solvedTrio } from '../lib/solved-trio';
 import { getWindows, USUAL_AT, WINDOW_DAYS, type WindowStat } from '../lib/window';
+import { describe, EMPTY, MIN_SAMPLES, rankOf, samplesFor } from '../lib/rank';
+import type { StatKey } from '../stats';
 
 export const prerender = false;
 
@@ -48,11 +50,27 @@ const [lastGame, initialNow, film, video, trio, brew] = await Promise.all([
 
 const BEFORE = `the ${WINDOW_DAYS} days before`;
 
-// the bar, the tick and the words for one row. the bar is drawn against my
-// usual 60 days, which sits at USUAL_AT, so it only runs full on a stretch
-// well past normal. the tick is the 60 days before, on the same scale
-function compare(w: WindowStat | undefined) {
-  if (!w || w.value === null) return { percent: 0, prevAt: null, compare: '', trend: null };
+// the bar, the tick and the words for one row. with a year of past
+// stretches to compare with (src/lib/rank.ts), the bar is this 60 days'
+// rank among them and the tick is where it ranked a week ago
+function compare(stat: StatKey, w: WindowStat | undefined) {
+  if (!w || w.value === null) return { percent: 0, prevAt: null, compare: '', trend: null, tickLabel: '' };
+  const { samples, weekAgo, fullYear } = samplesFor(windows.history ?? null, stat, windows.to);
+  if (samples.length >= MIN_SAMPLES) {
+    const percent = rankOf(w.value, samples);
+    const prevAt = weekAgo === null ? null : rankOf(weekAgo, samples);
+    const trend = prevAt === null || Math.abs(percent - prevAt) < 1 ? 'flat' : percent > prevAt ? 'up' : 'down';
+    return { percent, prevAt, compare: describe(w.value, percent, samples, fullYear), trend, tickLabel: 'a week ago' } as const;
+  }
+  const usual = againstUsual({ ...w, value: w.value });
+  // nothing at all says so, history or not
+  return { ...usual, compare: w.value === 0 ? EMPTY : usual.compare, tickLabel: `the ${WINDOW_DAYS} days before` };
+}
+
+// until there's enough history to rank (a fresh install, or a stat tracked
+// only lately): the bar is drawn against my usual 60 days, which sits at
+// USUAL_AT, and the tick is the 60 days before, on the same scale
+function againstUsual(w: WindowStat & { value: number }) {
   // (a page cached from before `usual` existed falls back to the bigger of the two)
   const scale = w.usual ? w.usual / USUAL_AT : Math.max(w.value, w.previous ?? 0, 1);
   const at = (n: number) => Math.min((n / scale) * 100, 100);
@@ -78,7 +96,7 @@ const rows = stats.map((s) => {
     label: s.label,
     unit: s.unit,
     value: w?.value ?? undefined,
-    ...compare(w),
+    ...compare(s.key, w),
     status: hasValue ? ('ready' as const) : ('empty' as const),
     delta: w?.lastDay ?? null,
     highlight: w?.highlight ? { ...w.highlight, url: w.highlight.url ?? s.link } : null,

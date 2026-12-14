@@ -77,7 +77,42 @@
   background: var(--color-snow);
   opacity: 0.75;
   transform: translate(-50%, -50%);
+  transition: opacity var(--dur-quick) ease;
+}
+
+/* a wider strip to hover than the 3px line itself */
+.stat-row__tick::after {
+  content: '';
+  position: absolute;
+  inset: -0.5rem -0.6rem;
+}
+
+/* "a week ago", over the tick while it's hovered */
+.stat-row__tick[data-label]::before {
+  content: attr(data-label);
+  position: absolute;
+  bottom: calc(100% + 0.4rem);
+  left: 50%;
+  padding: 0.15rem 0.5rem 0.2rem;
+  border-radius: 999px;
+  background: var(--color-snow);
+  color: var(--color-cobalt-deep);
+  font-size: var(--text-label);
+  font-weight: 600;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate(-50%, 0.25rem);
+  transition: opacity var(--dur-quick) ease, transform var(--dur-quick) ease;
   pointer-events: none;
+}
+
+.stat-row__tick:hover {
+  opacity: 1;
+}
+
+.stat-row__tick:hover::before {
+  opacity: 1;
+  transform: translate(-50%, 0);
 }
 
 /* the big stat: its size comes from the list (--fit), its shape from bounce.ts */
