@@ -14,6 +14,14 @@
   rather than inventing a percentage. that's worked out from each stat's
   oldest data, so it flips over on its own once there's enough history.
 
+  each stat also gets its `usual`: how much a 60 days holds at my usual
+  pace, from the last year (or since tracking began, if that's sooner).
+  the bars are drawn against it, with usual at the middle, so a bar only
+  runs full on a stretch well past normal. drawing them against the
+  bigger of this 60 days and the one before meant one of the two always
+  sat at the end. a stat tracked for a few days has its pace from just
+  those days, so its bar grows towards the middle as the 60 days fill.
+
   from scratch: three date ranges, a COUNT(*) per table per range, and a
   cache. the only stat that isn't a COUNT is played (hours, merged from
   steam and discord), which reuses the played stat's own merge.
@@ -25,6 +33,10 @@ import { countStreams, countStreamsSince } from './statsfm';
 import { gamesBetween, type Span } from '../stats/played/between';
 
 export const WINDOW_DAYS = 60;
+// how far back "usual" looks, in days
+export const USUAL_DAYS = 365;
+// where usual sits on the bar: halfway, so twice usual fills it
+export const USUAL_AT = 0.5;
 const TTL_SECONDS = 600;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -33,6 +45,7 @@ export interface WindowStat {
   previous: number | null; // the 60 days before, when there's history for it
   lastDay: number | null;  // the last 24 hours, for the "+N"
   since: string | null;    // 'YYYY-MM-DD' tracking began, when that's too recent to compare
+  usual: number | null;    // a 60 days at my usual pace, what the bar is drawn against
   highlight: Highlight | null;
 }
 
@@ -58,11 +71,22 @@ function ranges(now: Date) {
   return {
     today,
     from,
+    // the first day "usual" can look back to
+    usualFrom: addDays(today, -(USUAL_DAYS - 1)),
     current: range(from, addDays(today, 1), now),
     previous: range(before, from),
     lastDay: { ...range(easternDay(new Date(now.getTime() - DAY_MS)), addDays(today, 1), now), start: new Date(now.getTime() - DAY_MS) },
   };
 }
+
+// a 60 days at the pace of `count` things since the start of `fromDay`
+function usualPace(count: number, fromDay: string, now: Date): number {
+  const days = Math.max(1, (now.getTime() - startOfDay(fromDay).getTime()) / DAY_MS);
+  return (count / days) * WINDOW_DAYS;
+}
+
+// the later of the year back and the day tracking began
+const usualStart = (r: ReturnType<typeof ranges>, first: string | null) => (first && first > r.usualFrom ? first : r.usualFrom);
 
 /* ── plain counts: one table, one date column ─────────────────────────── */
 
@@ -74,7 +98,7 @@ const COUNTS = {
   wished: { table: 'steam_wishlist', column: 'added_at', iso: true, where: '1 = 1' },
 } as const;
 
-async function countStat(db: D1Database, stat: keyof typeof COUNTS, r: ReturnType<typeof ranges>): Promise<Omit<WindowStat, 'highlight'>> {
+async function countStat(db: D1Database, stat: keyof typeof COUNTS, r: ReturnType<typeof ranges>, now: Date): Promise<Omit<WindowStat, 'highlight'>> {
   const { table, column, iso, where } = COUNTS[stat];
   const bounds = (x: Range) => (iso ? [x.start.toISOString(), x.end.toISOString()] : [x.startDay, x.endDay]);
   const count = (x: Range) =>
@@ -91,19 +115,22 @@ async function countStat(db: D1Database, stat: keyof typeof COUNTS, r: ReturnTyp
   ]);
   const since = oldest?.first ? oldest.first.slice(0, 10) : null;
   const comparable = since !== null && since <= r.previous.startDay;
-  return { value, previous: comparable ? previous : null, lastDay, since: comparable ? null : since };
+  const fromDay = usualStart(r, since);
+  const year = await count({ start: startOfDay(fromDay), end: now, startDay: fromDay, endDay: addDays(r.today, 1) });
+  return { value, previous: comparable ? previous : null, lastDay, since: comparable ? null : since, usual: usualPace(year, fromDay, now) };
 }
 
 /* ── listened: stats.fm ───────────────────────────────────────────────── */
 
-async function listenedStat(r: ReturnType<typeof ranges>): Promise<Omit<WindowStat, 'highlight'>> {
-  const [value, previous, lastDay] = await Promise.all([
+async function listenedStat(r: ReturnType<typeof ranges>, now: Date): Promise<Omit<WindowStat, 'highlight'>> {
+  const [value, previous, lastDay, year] = await Promise.all([
     countStreamsSince(r.current.start.getTime()),
     countStreams(r.previous.start.getTime(), r.previous.end.getTime()),
     countStreamsSince(r.lastDay.start.getTime()),
+    countStreams(startOfDay(r.usualFrom).getTime(), now.getTime()),
   ]);
   // stats.fm has my history back to 2011, so it can always be compared
-  return { value, previous, lastDay, since: null };
+  return { value, previous, lastDay, since: null, usual: usualPace(year, r.usualFrom, now) };
 }
 
 /* ── played: hours, steam + discord ───────────────────────────────────── */
@@ -111,7 +138,7 @@ async function listenedStat(r: ReturnType<typeof ranges>): Promise<Omit<WindowSt
 const playedMinutes = async (db: D1Database, x: Range, withSteam = true) =>
   (await gamesBetween(db, x, withSteam)).reduce((sum, g) => sum + g.minutes, 0);
 
-async function playedStat(db: D1Database, r: ReturnType<typeof ranges>): Promise<Omit<WindowStat, 'highlight'>> {
+async function playedStat(db: D1Database, r: ReturnType<typeof ranges>, now: Date): Promise<Omit<WindowStat, 'highlight'>> {
   const [value, previous, lastDay, oldest] = await Promise.all([
     playedMinutes(db, r.current),
     playedMinutes(db, r.previous),
@@ -121,8 +148,16 @@ async function playedStat(db: D1Database, r: ReturnType<typeof ranges>): Promise
   ]);
   const since = oldest?.first ?? null;
   const comparable = since !== null && since <= r.previous.startDay;
+  const fromDay = usualStart(r, since);
+  const year = await playedMinutes(db, { start: startOfDay(fromDay), end: now, startDay: fromDay, endDay: addDays(r.today, 1) });
   const hours = (m: number) => Math.round(m / 60);
-  return { value: hours(value), previous: comparable ? hours(previous) : null, lastDay: hours(lastDay), since: comparable ? null : since };
+  return {
+    value: hours(value),
+    previous: comparable ? hours(previous) : null,
+    lastDay: hours(lastDay),
+    since: comparable ? null : since,
+    usual: usualPace(year / 60, fromDay, now),
+  };
 }
 
 /* ── highlights: the newest one each stat's collector wrote ───────────── */
@@ -139,7 +174,7 @@ async function highlights(db: D1Database, fromMonth: string): Promise<Map<StatKe
 
 /* ── all of it, cached ─────────────────────────────────────────────────── */
 
-const failed = (): Omit<WindowStat, 'highlight'> => ({ value: null, previous: null, lastDay: null, since: null });
+const failed = (): Omit<WindowStat, 'highlight'> => ({ value: null, previous: null, lastDay: null, since: null, usual: null });
 
 export async function getWindows(env: Env, now = new Date()): Promise<Windows> {
   const cache = await caches.open('windows');
@@ -152,12 +187,12 @@ export async function getWindows(env: Env, now = new Date()): Promise<Windows> {
   // one source failing (stats.fm down) blanks that row, not the page
   const safe = <T,>(p: Promise<T>, fallback: T) => p.catch(() => fallback);
   const [listened, watched, played, solved, saved, wished, cards] = await Promise.all([
-    safe(listenedStat(r), failed()),
-    safe(countStat(db, 'watched', r), failed()),
-    safe(playedStat(db, r), failed()),
-    safe(countStat(db, 'solved', r), failed()),
-    safe(countStat(db, 'saved', r), failed()),
-    safe(countStat(db, 'wished', r), failed()),
+    safe(listenedStat(r, now), failed()),
+    safe(countStat(db, 'watched', r, now), failed()),
+    safe(playedStat(db, r, now), failed()),
+    safe(countStat(db, 'solved', r, now), failed()),
+    safe(countStat(db, 'saved', r, now), failed()),
+    safe(countStat(db, 'wished', r, now), failed()),
     safe(highlights(db, r.from.slice(0, 7)), new Map<StatKey, Highlight>()),
   ]);
 

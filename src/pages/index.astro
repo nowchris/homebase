@@ -31,7 +31,7 @@ import { latestRated, nextVideo } from '../lib/intro';
 import { lastPlayed } from '../lib/last-played';
 import { currentlyPlaying } from '../lib/now-playing-source';
 import { solvedTrio } from '../lib/solved-trio';
-import { getWindows, WINDOW_DAYS, type WindowStat } from '../lib/window';
+import { getWindows, USUAL_AT, WINDOW_DAYS, type WindowStat } from '../lib/window';
 
 export const prerender = false;
 
@@ -48,14 +48,18 @@ const [lastGame, initialNow, film, video, trio, brew] = await Promise.all([
 
 const BEFORE = `the ${WINDOW_DAYS} days before`;
 
-// the bar, the tick and the words for one row
+// the bar, the tick and the words for one row. the bar is drawn against my
+// usual 60 days, which sits at USUAL_AT, so it only runs full on a stretch
+// well past normal. the tick is the 60 days before, on the same scale
 function compare(w: WindowStat | undefined) {
   if (!w || w.value === null) return { percent: 0, prevAt: null, compare: '', trend: null };
+  // (a page cached from before `usual` existed falls back to the bigger of the two)
+  const scale = w.usual ? w.usual / USUAL_AT : Math.max(w.value, w.previous ?? 0, 1);
+  const at = (n: number) => Math.min((n / scale) * 100, 100);
   if (w.previous === null) {
-    return { percent: w.value > 0 ? 100 : 0, prevAt: null, compare: w.since ? `tracking since ${shortDay(w.since)}` : '', trend: null };
+    return { percent: at(w.value), prevAt: null, compare: w.since ? `tracking since ${shortDay(w.since)}` : '', trend: null };
   }
-  const scale = Math.max(w.value, w.previous, 1);
-  const base = { percent: (w.value / scale) * 100, prevAt: (w.previous / scale) * 100 };
+  const base = { percent: at(w.value), prevAt: at(w.previous) };
   if (w.previous === 0 && w.value > 0) return { ...base, compare: `none ${BEFORE}`, trend: 'up' } as const;
   const change = w.previous ? Math.round(((w.value - w.previous) / w.previous) * 100) : 0;
   if (change === 0) return { ...base, compare: `same as ${BEFORE}`, trend: 'flat' } as const;
