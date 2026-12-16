@@ -33,9 +33,13 @@ A lot of different sources run this site, and each one needed its own approach.
 
 **Puzzles** are Wordle, the Mini and Krillion. The New York Times doesn't offer a way to get your results, so a GitHub worker signs in as me and reads them twice a day. Krillion I paste into Discord, since I'm already sharing my scores with friends there.
 
+![Three bubbles over the Solved bar, showing the latest Krillion, Mini and Wordle results](../../assets/work/under-the-hood/puzzles.png)
+
 **Videos** are a public YouTube playlist. Whatever I add to watch later shows up overnight.
 
 **Code** comes straight from my computer. Once a day it goes through the git history in my repositories and counts what I committed.
+
+![The Committed row with its card open, showing the number of lines changed](../../assets/work/under-the-hood/code.png)
 
 **Games** were the interesting one, because my two sources kind of conflict. Steam only gives a lifetime total for each game, so I save it every night and do the math between days. Discord is always open when I'm playing, so every couple of minutes I ask what I'm up to, through a service called Lanyard. When they disagree, the bigger number wins.
 
@@ -43,7 +47,7 @@ A lot of different sources run this site, and each one needed its own approach.
 
 ## Making the numbers mean something
 
-![The home page rows for songs, films and hours played, each with its number and bar](../../assets/work/under-the-hood/bars.png)
+![All six home page rows, each with its number, its bar and a mark for the 60-day average](../../assets/work/under-the-hood/bars.png)
 
 The hard part was making mathematical sense of each day. What's worth showing? What's an average? It made me realize how much analysis goes into the wrappeds we get from big companies.
 
