@@ -11,7 +11,7 @@ export const stats = [
   { key: 'played', label: 'played', unit: ['hour', 'hours'], link: null },
   { key: 'solved', label: 'solved', unit: ['puzzle', 'puzzles'], link: 'https://krillion.io' },
   { key: 'saved', label: 'saved', unit: ['video', 'videos'], link: 'https://www.youtube.com/playlist?list=PLGoyWlqpVGqM' },
-  { key: 'changed', label: 'changed', unit: ['file', 'files'], link: null },
+  { key: 'changed', label: 'committed', unit: ['file', 'files'], link: null },
 ] as const;
 
 export type StatKey = (typeof stats)[number]['key'];

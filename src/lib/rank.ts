@@ -1,11 +1,10 @@
 /*
   how i'd build this: each bar on the home page is a rank. this 60 days
-  is lined up against every 60 days in my past year (one ending each day
-  for the last two weeks, then one a week before that), and the bar is
-  how many of them it beats. a full bar is my busiest stretch of the
-  year, an empty one my quietest, and every row means the same thing, so
-  the six bars can be read against each other even though one counts
-  songs and another films.
+  is lined up against 60-day stretches from my past year (one ending
+  each week), and the bar is how many of them it beats. a full bar is my
+  busiest stretch of the year, an empty one my quietest, and every row
+  means the same thing, so the six bars can be read against each other
+  even though one counts songs and another films.
 
   the past totals are worked out once a night by src/rank/collector.ts
   and kept in app_state, since a year of them would be too many lookups
@@ -16,7 +15,7 @@
   below this one". the words are a lookup on that share.
 */
 import type { StatKey } from '../stats';
-import { addDays } from './months';
+import { addDays } from './months.ts';
 
 // where the past totals live in app_state
 export const HISTORY_KEY = 'rank_history';
@@ -29,16 +28,18 @@ export type History = Partial<Record<StatKey, Record<string, number>>>;
 // "tracking since" instead)
 export const RANK_DAYS = 365;
 export const MIN_SAMPLES = 8;
-// every day for the last two weeks (so "a week ago" is always there),
-// then one stretch a week back to a year
-const DAILY_FOR = 14;
+// one stretch a week, so every part of the year counts the same
 const WEEKLY_EVERY = 7;
 
-// the days whose 60 days get a past total, newest first
+// the days whose 60 days get a past total, newest first. they're fixed
+// calendar days: counted back from today they'd move every night, and the
+// job would drop what it had already filled in
 export function targetDays(today: string): string[] {
   const days: string[] = [];
-  for (let back = 1; back <= DAILY_FOR; back++) days.push(addDays(today, -back));
-  for (let back = DAILY_FOR + WEEKLY_EVERY; back <= RANK_DAYS; back += WEEKLY_EVERY) days.push(addDays(today, -back));
+  for (let back = 1; back <= RANK_DAYS; back++) {
+    const day = addDays(today, -back);
+    if ((Date.parse(day) / 86_400_000) % WEEKLY_EVERY === 0) days.push(day);
+  }
   return days;
 }
 
@@ -73,13 +74,17 @@ export function describe(value: number, rank: number, samples: number[], fullYea
 // stretches land a few days short of a full 365)
 const NEARLY_A_YEAR = RANK_DAYS - WEEKLY_EVERY;
 
-// the past totals for one stat, the one from a week ago, and whether they reach back a year
+// songs go back years on stats.fm, so anything short of a year of stretches
+// means the history is still filling in, and a rank against it would be wrong
+export const canRank = (stat: StatKey, samples: number[], fullYear: boolean) =>
+  samples.length >= MIN_SAMPLES && (stat !== 'listened' || fullYear);
+
+// the past totals for one stat, and whether they reach back a year
 export function samplesFor(history: History | null, stat: StatKey, today: string) {
   const byDay = history?.[stat] ?? {};
   const days = Object.keys(byDay).sort();
   return {
     samples: Object.values(byDay),
-    weekAgo: byDay[addDays(today, -7)] ?? null,
     fullYear: days.length > 0 && days[0] <= addDays(today, -NEARLY_A_YEAR),
   };
 }

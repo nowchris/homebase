@@ -33,8 +33,8 @@
     unit: readonly [string, string];
     value?: number;       // the last 60 days; undefined until data exists
     percent?: number;     // how full the bar is, 0 to 100 (the larger of the two windows is full)
-    prevAt?: number | null;   // where the tick sits on the same bar, 0 to 100 (where it was a week ago)
-    tickLabel?: string;       // what the tick is, shown when it's hovered: "a week ago"
+    avgAt?: number | null;   // where my 60-day average falls on the same bar, 0 to 100
+    tickLabel?: string;       // what the line is, shown when it's hovered: "60-day average: 12 films"
     compare?: string;         // "busier than usual", "running on empty", or "tracking since Dec 2"
     trend?: 'up' | 'down' | 'flat' | null;
     note?: string;        // e.g. "Krillion"
@@ -52,7 +52,7 @@
     unit,
     value,
     percent = 0,
-    prevAt = null,
+    avgAt = null,
     tickLabel = '',
     compare = '',
     trend = null,
@@ -84,7 +84,7 @@
   const hasData = $derived(status !== 'empty' && value !== undefined);
   // the number's width and weight follow the bar, except with nothing to
   // compare against yet ("tracking since"), where it sits in the middle
-  const strength = $derived(prevAt === null ? 50 : percent);
+  const strength = $derived(avgAt === null ? 50 : percent);
   const grew = $derived(hasData && delta !== null && delta > 0);
   // the props as the page rendered them. a row's numbers don't change after
   // load (live bumps come through the live store), so these start from it
@@ -450,14 +450,14 @@
   <div class="stat-row__card-body">
     {#if c.image}
       <img class="stat-row__thumb" src={c.image} alt="" loading="lazy" />
-    {:else}
-      <span class="stat-row__thumb" aria-hidden="true"></span>
     {/if}
     <span class="stat-row__card-text">
-      <span class="stat-row__kicker">
-        {#if c === card && liveTrack}<span class="stat-row__bars" aria-hidden="true"><i></i><i></i><i></i></span>{/if}
-        {c.kicker}
-      </span>
+      {#if c.kicker}
+        <span class="stat-row__kicker">
+          {#if c === card && liveTrack}<span class="stat-row__bars" aria-hidden="true"><i></i><i></i><i></i></span>{/if}
+          {c.kicker}
+        </span>
+      {/if}
       {#if c.url}
         <!-- the link stretches over the whole card, so anywhere on it opens it -->
         <a class="stat-row__card-title stat-row__card-link" href={c.url} target="_blank" rel="noopener">
@@ -509,10 +509,10 @@
 
   <div class="stat-row__track">
     <span class="stat-row__bar" style:width="{hasData ? percent : 0}%" bind:this={barEl} aria-hidden="true"></span>
-    {#if hasData && prevAt !== null}
-      <!-- where the bar was a week ago: past it is up, short of it is down.
+    {#if hasData && avgAt !== null}
+      <!-- my 60-day average: past it is above, short of it is below.
            hovering it says so -->
-      <span class="stat-row__tick" style:left="{prevAt}%" data-label={tickLabel || undefined} aria-hidden="true"></span>
+      <span class="stat-row__tick" style:left="{avgAt}%" style:--at={avgAt} data-label={tickLabel || undefined} aria-hidden="true"></span>
     {/if}
     {#if showMarker}
       <button
@@ -523,7 +523,7 @@
         bind:this={markerEl}
         aria-expanded={card ? open : undefined}
         aria-controls={card ? cardId : undefined}
-        aria-label={card ? `${card.kicker}: ${card.title}` : label}
+        aria-label={card ? [card.kicker, card.title].filter(Boolean).join(': ') : label}
         disabled={!card}
         onclick={toggle}
         onmouseenter={hoverOpen}
@@ -597,7 +597,7 @@
           data-side={cardSide}
           style:--at="{percent}%"
           role="dialog"
-          aria-label={card.kicker}
+          aria-label={card.kicker || card.title}
           onmouseenter={hoverOpen}
           onmouseleave={hoverClose}
         >

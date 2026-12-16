@@ -31,7 +31,7 @@ import type { Highlight } from './summaries';
 import { addDays, easternDay, startOfDay } from './months';
 import { countStreams, countStreamsSince } from './statsfm';
 import { gamesBetween, type Span } from '../stats/played/between';
-import { changedBetween, firstChangedDay } from '../stats/changed/totals';
+import { changedBetween, changedTotals, firstChangedDay } from '../stats/changed/totals';
 import { HISTORY_KEY, type History } from './rank';
 
 export const WINDOW_DAYS = 60;
@@ -48,6 +48,7 @@ export interface WindowStat {
   lastDay: number | null;  // the last 24 hours, for the "+N"
   since: string | null;    // 'YYYY-MM-DD' tracking began, when that's too recent to compare
   usual: number | null;    // a 60 days at my usual pace, what the bar is drawn against
+  average: number | null;  // my 60-day average over the past year; null with under 60 days tracked
   highlight: Highlight | null;
 }
 
@@ -81,6 +82,9 @@ function ranges(now: Date) {
     lastDay: { ...range(easternDay(new Date(now.getTime() - DAY_MS)), addDays(today, 1), now), start: new Date(now.getTime() - DAY_MS) },
   };
 }
+
+// an average needs a whole 60 days behind it, or it's only a projection
+const averageFrom = (usual: number, fromDay: string, r: ReturnType<typeof ranges>) => (fromDay <= r.from ? usual : null);
 
 // a 60 days at the pace of `count` things since the start of `fromDay`
 function usualPace(count: number, fromDay: string, now: Date): number {
@@ -119,7 +123,8 @@ async function countStat(db: D1Database, stat: keyof typeof COUNTS, r: ReturnTyp
   const comparable = since !== null && since <= r.previous.startDay;
   const fromDay = usualStart(r, since);
   const year = await count({ start: startOfDay(fromDay), end: now, startDay: fromDay, endDay: addDays(r.today, 1) });
-  return { value, previous: comparable ? previous : null, lastDay, since: comparable ? null : since, usual: usualPace(year, fromDay, now) };
+  const usual = usualPace(year, fromDay, now);
+  return { value, previous: comparable ? previous : null, lastDay, since: comparable ? null : since, usual, average: averageFrom(usual, fromDay, r) };
 }
 
 /* ── listened: stats.fm ───────────────────────────────────────────────── */
@@ -132,7 +137,8 @@ async function listenedStat(r: ReturnType<typeof ranges>, now: Date): Promise<Om
     countStreams(startOfDay(r.usualFrom).getTime(), now.getTime()),
   ]);
   // stats.fm has my history back to 2011, so it can always be compared
-  return { value, previous, lastDay, since: null, usual: usualPace(year, r.usualFrom, now) };
+  const usual = usualPace(year, r.usualFrom, now);
+  return { value, previous, lastDay, since: null, usual, average: usual };
 }
 
 /* ── played: hours, steam + discord ───────────────────────────────────── */
@@ -153,12 +159,14 @@ async function playedStat(db: D1Database, r: ReturnType<typeof ranges>, now: Dat
   const fromDay = usualStart(r, since);
   const year = await playedMinutes(db, { start: startOfDay(fromDay), end: now, startDay: fromDay, endDay: addDays(r.today, 1) });
   const hours = (m: number) => Math.round(m / 60);
+  const usual = usualPace(year / 60, fromDay, now);
   return {
     value: hours(value),
     previous: comparable ? hours(previous) : null,
     lastDay: hours(lastDay),
     since: comparable ? null : since,
-    usual: usualPace(year / 60, fromDay, now),
+    usual,
+    average: averageFrom(usual, fromDay, r),
   };
 }
 
@@ -174,14 +182,19 @@ async function changedStat(db: D1Database, r: ReturnType<typeof ranges>): Promis
   // an empty table means the job hasn't run, which isn't the same as 0 files
   if (!since) return { ...failed(), highlight: null };
   const comparable = since <= r.previous.startDay;
+  // one stretch ending each week, as far back as a whole one fits in the year
+  const ends = [];
+  for (let back = 0; back <= USUAL_DAYS - WINDOW_DAYS; back += 7) ends.push(addDays(r.today, -back));
+  const past = Object.values(await changedTotals(db, ends, WINDOW_DAYS));
   return {
     value: current.files,
     previous: comparable ? previous.files : null,
     lastDay: today.files,
     since: comparable ? null : since,
     usual: null, // distinct files don't add up into a pace
+    average: past.length ? past.reduce((a, b) => a + b, 0) / past.length : null,
     highlight: {
-      kicker: 'Lines of code',
+      kicker: '', // the title says it all
       title: `That’s ${current.lines.toLocaleString('en-US')} lines changed`,
       sub: `Last ${WINDOW_DAYS} days`,
       meta: 'lockfiles and builds left out',
@@ -205,7 +218,7 @@ async function highlights(db: D1Database, fromMonth: string): Promise<Map<StatKe
 
 /* ── all of it, cached ─────────────────────────────────────────────────── */
 
-const failed = (): Omit<WindowStat, 'highlight'> => ({ value: null, previous: null, lastDay: null, since: null, usual: null });
+const failed = (): Omit<WindowStat, 'highlight'> => ({ value: null, previous: null, lastDay: null, since: null, usual: null, average: null });
 
 export async function getWindows(env: Env, now = new Date()): Promise<Windows> {
   const cache = await caches.open('windows');

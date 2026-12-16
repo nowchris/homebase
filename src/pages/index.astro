@@ -7,9 +7,9 @@
   without hammering anything. a row whose source didn't answer shows "no
   data yet", so no placeholder numbers ever ship.
 
-  each row's bar is the last 60 days; a tick marks where the 60 days
-  before landed, and the label says how far up or down that is. a stat
-  without 120 days of history says when tracking began instead.
+  each row's bar is the last 60 days; a line marks my 60-day average,
+  and the words say how this stretch compares. a stat too new for either
+  says when tracking began instead.
 
   client:load hydrates the list so it can measure and animate in the
   browser. now playing polls /api/now-playing and feeds the intro and the
@@ -32,7 +32,7 @@ import { lastPlayed } from '../lib/last-played';
 import { currentlyPlaying } from '../lib/now-playing-source';
 import { solvedTrio } from '../lib/solved-trio';
 import { getWindows, USUAL_AT, WINDOW_DAYS, type WindowStat } from '../lib/window';
-import { describe, EMPTY, MIN_SAMPLES, rankOf, samplesFor } from '../lib/rank';
+import { canRank, describe, EMPTY, rankOf, samplesFor } from '../lib/rank';
 import type { StatKey } from '../stats';
 
 export const prerender = false;
@@ -50,34 +50,45 @@ const [lastGame, initialNow, film, video, trio, brew] = await Promise.all([
 
 const BEFORE = `the ${WINDOW_DAYS} days before`;
 
-// the bar, the tick and the words for one row. with a year of past
+// the line on a bar: where my 60-day average falls, and what it says when
+// hovered. `at` turns a count into a spot on that row's bar
+function averageLine(stat: StatKey, w: WindowStat, at: (n: number) => number) {
+  // (a page cached from before `average` existed has none)
+  if (w.average === null || w.average === undefined) return { avgAt: null, tickLabel: '' };
+  const n = Math.round(w.average);
+  const [one, many] = stats.find((s) => s.key === stat)!.unit;
+  return { avgAt: at(w.average), tickLabel: `${WINDOW_DAYS}-day average: ${n.toLocaleString('en-US')} ${n === 1 ? one : many}` };
+}
+
+// the bar, the line and the words for one row. with a year of past
 // stretches to compare with (src/lib/rank.ts), the bar is this 60 days'
-// rank among them and the tick is where it ranked a week ago
+// rank among them and the line is where my average would rank
 function compare(stat: StatKey, w: WindowStat | undefined) {
-  if (!w || w.value === null) return { percent: 0, prevAt: null, compare: '', trend: null, tickLabel: '' };
-  const { samples, weekAgo, fullYear } = samplesFor(windows.history ?? null, stat, windows.to);
-  if (samples.length >= MIN_SAMPLES) {
+  if (!w || w.value === null) return { percent: 0, avgAt: null, compare: '', trend: null, tickLabel: '' };
+  const { samples, fullYear } = samplesFor(windows.history ?? null, stat, windows.to);
+  if (canRank(stat, samples, fullYear)) {
     const percent = rankOf(w.value, samples);
-    const prevAt = weekAgo === null ? null : rankOf(weekAgo, samples);
-    const trend = prevAt === null || Math.abs(percent - prevAt) < 1 ? 'flat' : percent > prevAt ? 'up' : 'down';
-    return { percent, prevAt, compare: describe(w.value, percent, samples, fullYear), trend, tickLabel: 'a week ago' } as const;
+    const line = averageLine(stat, w, (n) => rankOf(n, samples));
+    const trend = line.avgAt === null || Math.abs(percent - line.avgAt) < 1 ? 'flat' : percent > line.avgAt ? 'up' : 'down';
+    return { percent, ...line, compare: describe(w.value, percent, samples, fullYear), trend } as const;
   }
   const usual = againstUsual({ ...w, value: w.value });
+  const line = averageLine(stat, w, usual.at);
   // nothing at all says so, history or not
-  return { ...usual, compare: w.value === 0 ? EMPTY : usual.compare, tickLabel: `the ${WINDOW_DAYS} days before` };
+  return { percent: usual.percent, trend: usual.trend, ...line, compare: w.value === 0 ? EMPTY : usual.compare };
 }
 
 // until there's enough history to rank (a fresh install, or a stat tracked
 // only lately): the bar is drawn against my usual 60 days, which sits at
-// USUAL_AT, and the tick is the 60 days before, on the same scale
+// USUAL_AT, and the words compare with the 60 days before
 function againstUsual(w: WindowStat & { value: number }) {
   // (a page cached from before `usual` existed falls back to the bigger of the two)
   const scale = w.usual ? w.usual / USUAL_AT : Math.max(w.value, w.previous ?? 0, 1);
   const at = (n: number) => Math.min((n / scale) * 100, 100);
+  const base = { at, percent: at(w.value) };
   if (w.previous === null) {
-    return { percent: at(w.value), prevAt: null, compare: w.since ? `tracking since ${shortDay(w.since)}` : '', trend: null };
+    return { ...base, compare: w.since ? `tracking since ${shortDay(w.since)}` : '', trend: null };
   }
-  const base = { percent: at(w.value), prevAt: at(w.previous) };
   if (w.previous === 0 && w.value > 0) return { ...base, compare: `none ${BEFORE}`, trend: 'up' } as const;
   const change = w.previous ? Math.round(((w.value - w.previous) / w.previous) * 100) : 0;
   if (change === 0) return { ...base, compare: `same as ${BEFORE}`, trend: 'flat' } as const;
