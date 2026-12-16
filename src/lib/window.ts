@@ -31,6 +31,7 @@ import type { Highlight } from './summaries';
 import { addDays, easternDay, startOfDay } from './months';
 import { countStreams, countStreamsSince } from './statsfm';
 import { gamesBetween, type Span } from '../stats/played/between';
+import { changedBetween, firstChangedDay } from '../stats/changed/totals';
 import { HISTORY_KEY, type History } from './rank';
 
 export const WINDOW_DAYS = 60;
@@ -97,7 +98,6 @@ export const COUNTS = {
   watched: { table: 'film_watches', column: 'watched_date', iso: false, where: '1 = 1' },
   solved: { table: 'puzzles', column: 'day', iso: false, where: 'solved = 1' },
   saved: { table: 'saved_videos', column: 'added_at', iso: true, where: '1 = 1' },
-  wished: { table: 'steam_wishlist', column: 'added_at', iso: true, where: '1 = 1' },
 } as const;
 
 async function countStat(db: D1Database, stat: keyof typeof COUNTS, r: ReturnType<typeof ranges>, now: Date): Promise<Omit<WindowStat, 'highlight'>> {
@@ -162,6 +162,35 @@ async function playedStat(db: D1Database, r: ReturnType<typeof ranges>, now: Dat
   };
 }
 
+/* ── changed: files i committed to, from my laptop ─────────────────────── */
+
+async function changedStat(db: D1Database, r: ReturnType<typeof ranges>): Promise<WindowStat> {
+  const [current, previous, today, since] = await Promise.all([
+    changedBetween(db, r.current.startDay, r.current.endDay),
+    changedBetween(db, r.previous.startDay, r.previous.endDay),
+    changedBetween(db, r.today, r.current.endDay),
+    firstChangedDay(db),
+  ]);
+  // an empty table means the job hasn't run, which isn't the same as 0 files
+  if (!since) return { ...failed(), highlight: null };
+  const comparable = since <= r.previous.startDay;
+  return {
+    value: current.files,
+    previous: comparable ? previous.files : null,
+    lastDay: today.files,
+    since: comparable ? null : since,
+    usual: null, // distinct files don't add up into a pace
+    highlight: {
+      kicker: 'Lines of code',
+      title: `That’s ${current.lines.toLocaleString('en-US')} lines changed`,
+      sub: `Last ${WINDOW_DAYS} days`,
+      meta: 'lockfiles and builds left out',
+      image: null,
+      url: null,
+    },
+  };
+}
+
 /* ── highlights: the newest one each stat's collector wrote ───────────── */
 
 async function highlights(db: D1Database, fromMonth: string): Promise<Map<StatKey, Highlight>> {
@@ -188,13 +217,13 @@ export async function getWindows(env: Env, now = new Date()): Promise<Windows> {
   const db = env.DB;
   // one source failing (stats.fm down) blanks that row, not the page
   const safe = <T,>(p: Promise<T>, fallback: T) => p.catch(() => fallback);
-  const [listened, watched, played, solved, saved, wished, cards] = await Promise.all([
+  const [listened, watched, played, solved, saved, changed, cards] = await Promise.all([
     safe(listenedStat(r, now), failed()),
     safe(countStat(db, 'watched', r, now), failed()),
     safe(playedStat(db, r, now), failed()),
     safe(countStat(db, 'solved', r, now), failed()),
     safe(countStat(db, 'saved', r, now), failed()),
-    safe(countStat(db, 'wished', r, now), failed()),
+    safe(changedStat(db, r), { ...failed(), highlight: null }),
     safe(highlights(db, r.from.slice(0, 7)), new Map<StatKey, Highlight>()),
   ]);
   const history = await safe(
@@ -202,10 +231,10 @@ export async function getWindows(env: Env, now = new Date()): Promise<Windows> {
     null
   );
 
-  const counted = { listened, watched, played, solved, saved, wished };
+  const counted = { listened, watched, played, solved, saved, changed };
   const stats: Windows['stats'] = {};
-  for (const [stat, w] of Object.entries(counted) as [StatKey, Omit<WindowStat, 'highlight'>][]) {
-    stats[stat] = { ...w, highlight: cards.get(stat) ?? null };
+  for (const [stat, w] of Object.entries(counted) as [StatKey, Omit<WindowStat, 'highlight'> & { highlight?: Highlight | null }][]) {
+    stats[stat] = { ...w, highlight: w.highlight ?? cards.get(stat) ?? null };
   }
   const windows: Windows = { from: r.from, to: r.today, stats, history };
 

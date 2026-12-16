@@ -3,7 +3,7 @@
   home page ranks against (see src/lib/rank.ts) and keep them in
   app_state under one key.
 
-  the counted stats (watched, solved, saved, wished) are cheap: one query
+  the counted stats (watched, solved, saved, changed) are cheap: one query
   each for a daily count over the whole year, then every 60-day total is
   a sum in code. listened (stats.fm) and played (steam + discord) cost a
   lookup per total, so they fill in a few each night, newest first, and
@@ -23,6 +23,7 @@ import { addDays, easternDay, startOfDay } from '../lib/months';
 import { countStreams } from '../lib/statsfm';
 import { HISTORY_KEY, targetDays, type History } from '../lib/rank';
 import { COUNTS, playedMinutes, WINDOW_DAYS } from '../lib/window';
+import { changedTotals } from '../stats/changed/totals';
 import { LISTENED_PER_RUN, PLAYED_PER_RUN, RUN_HOUR, RUN_MINUTE } from './knobs';
 
 // a past total can still move while its last days take in late rows
@@ -94,10 +95,10 @@ export const ranks: Collector = {
     const before: History = row ? JSON.parse(row.value) : {};
 
     const steamSince = await db.prepare('SELECT MIN(day) AS day FROM steam_snapshots').first<{ day: string | null }>();
-    const counted = ['watched', 'solved', 'saved', 'wished'] as const;
+    const counted = ['watched', 'solved', 'saved'] as const;
     // one source failing (stats.fm down) keeps that stat's history as it was
     const keep = (stat: StatKey, p: Promise<Record<string, number>>) => p.catch(() => before[stat] ?? {});
-    const [listened, played, ...rest] = await Promise.all([
+    const [listened, played, changed, ...rest] = await Promise.all([
       keep('listened', fillIn(before.listened, days, LISTENED_PER_RUN, (day) => {
         const w = windowEnding(day);
         return countStreams(w.start.getTime(), w.end.getTime());
@@ -105,10 +106,11 @@ export const ranks: Collector = {
       keep('played', fillIn(before.played, tracked(days, steamSince?.day ?? null), PLAYED_PER_RUN, async (day) =>
         Math.round((await playedMinutes(db, windowEnding(day))) / 60)
       )),
+      keep('changed', changedTotals(db, days, WINDOW_DAYS)),
       ...counted.map((stat) => keep(stat, countedTotals(db, stat, days))),
     ]);
 
-    const history: History = { listened, played };
+    const history: History = { listened, played, changed };
     counted.forEach((stat, i) => (history[stat as StatKey] = rest[i]));
 
     await db

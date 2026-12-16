@@ -1,6 +1,6 @@
 # homebase
 
-The code behind [chris-snow.com](https://chris-snow.com): a personal site that reports what I've been listening to, watching, playing, solving, saving and wishing for, live where it can be and in 60-day windows where it can't.
+The code behind [chris-snow.com](https://chris-snow.com): a personal site that reports what I've been listening to, watching, playing, solving, saving and committing, live where it can be and in 60-day windows where it can't.
 
 Astro + Svelte 5 + Tailwind 4, running on Cloudflare Workers with a D1 database.
 
@@ -9,6 +9,7 @@ Astro + Svelte 5 + Tailwind 4, running on Cloudflare Workers with a D1 database.
 - **Collectors** fetch each source on a schedule and save to D1. One cron fires every minute (`src/worker.ts`); each collector in `src/collectors/index.ts` says when it's due. Most run nightly; quiet ones (game sessions every 2 minutes, the command sync) only log when something changed.
 - **The home page** reads D1 on each request: the live intro sentence, the six stat rows over the last 60 days (`src/lib/window.ts`), the solved bubbles and the coffee cup.
 - **Live bits** come straight from the browser: now playing polls `/api/now-playing` (stats.fm), and the "playing now" marker listens to Lanyard's socket for my Discord presence.
+- **Code changes** come from my laptop (`scripts/code-daily.ts`, run nightly by launchd), since that's where the repos are. Only days, file hashes and line counts are uploaded. `--dry-run` shows what would be counted.
 - **Discord** is the control panel. The bot answers slash commands at `/api/discord`:
   - `/status`: when each collector last ran and how it went
   - `/krillion`: paste a Krillion result to save it

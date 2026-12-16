@@ -13,7 +13,8 @@ export interface Summary {
   highlight: Highlight | null;
 }
 
-export function upsertSummary(db: D1Database, month: string, stat: StatKey, summary: Summary) {
+// 'wished' is still collected, just no longer a row on the home page
+export function upsertSummary(db: D1Database, month: string, stat: StatKey | 'wished', summary: Summary) {
   return db
     .prepare(
       `INSERT INTO monthly_summaries (month, stat, value, status, note, highlight, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)

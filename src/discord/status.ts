@@ -8,6 +8,7 @@
 */
 import type { Command } from './command';
 import { STATUS_COLLECTORS } from './knobs';
+import { isStale } from '../stats/changed/stale';
 
 interface Run {
   collector: string;
@@ -40,6 +41,8 @@ export const status: Command = {
     const lines = STATUS_COLLECTORS.map((name) => {
       const run = byName.get(name);
       if (!run) return `⚪ **${name}**: hasn't run yet`;
+      // the laptop job can't report that it stopped, so its age has to
+      if (name === 'code' && isStale(run.started_at, new Date())) return `🟡 **${name}**: nothing since ${when(run.started_at)}`;
       if (run.ok) return `🟢 **${name}**: ${when(run.started_at)}, ${run.items} items`;
       return `🔴 **${name}**: ${when(run.started_at)}, failed: ${(run.error ?? 'no error saved').slice(0, 160)}`;
     });
