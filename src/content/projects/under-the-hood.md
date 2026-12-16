@@ -5,7 +5,7 @@ stack: [Astro, Svelte, Cloudflare Workers, D1, Claude Haiku]
 year: '2026'
 order: 1
 caseStudy: true
-draft: true
+draft: false
 liveUrl: https://chris-snow.com
 role: Design and development
 launched: December 2026
