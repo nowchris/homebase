@@ -3,7 +3,7 @@ title: Under the hood
 summary: A wrapped that runs all year, with six live stats, one nightly pipeline and a Discord bot to steer it.
 stack: [Astro, Svelte, Cloudflare Workers, D1, Claude Haiku]
 year: '2026'
-order: 4
+order: 1
 caseStudy: true
 draft: true
 liveUrl: https://chris-snow.com
@@ -47,9 +47,9 @@ A lot of different sources run this site, and each one needed its own approach.
 
 ## Making the numbers mean something
 
-![All six home page rows, each with its number, its bar and a mark for the 60-day average](../../assets/work/under-the-hood/bars.png)
-
 The hard part was making mathematical sense of each day. What's worth showing? What's an average? It made me realize how much analysis goes into the wrappeds we get from big companies.
+
+![All six home page rows, each with its number, its bar and a mark for the 60-day average](../../assets/work/under-the-hood/bars.png)
 
 Each bar needed its own tailoring: where its data lives, how it's counted and how it's presented. For now, a bar shows how these 60 days rank against my past year, and the little line marks my 60-day average. I wanted it to be informative, but changing enough that you see something different when you come back.
 

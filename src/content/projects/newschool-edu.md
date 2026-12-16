@@ -3,7 +3,7 @@ title: newschool.edu
 summary: Moved the university's main site to Optimizely SaaS on Vercel, checking parity page by page.
 stack: [Optimizely SaaS CMS, Vercel, Cloudflare, Node, Express, Playwright]
 year: '2026'
-order: 1
+order: 4
 caseStudy: true
 draft: true
 liveUrl: https://www.newschool.edu

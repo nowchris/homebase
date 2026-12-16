@@ -206,7 +206,8 @@ const liveHost = data.liveUrl ? new URL(data.liveUrl).hostname.replace(/^www\./,
   */
   .case__body {
     display: grid;
-    grid-template-columns: minmax(12rem, 1fr) minmax(0, 2fr);
+    /* the heading column never gets narrower than its longest word */
+    grid-template-columns: minmax(min-content, 1fr) minmax(0, 2fr);
     column-gap: calc(var(--spacing) * 16);
     max-width: 66rem;
     padding-top: calc(var(--spacing) * 6);
@@ -231,6 +232,8 @@ const liveHost = data.liveUrl ? new URL(data.liveUrl).hostname.replace(/^www\./,
     font-weight: 800;
     font-stretch: 110%;
     color: var(--section-color);
+    /* headings wrap between words only */
+    overflow-wrap: normal;
   }
 
   .case__body > :global(h2:first-child) {
